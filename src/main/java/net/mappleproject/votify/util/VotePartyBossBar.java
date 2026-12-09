@@ -1,11 +1,11 @@
-package org.mapplestudio.votify.util;
+package net.mappleproject.votify.util;
 
 import org.bukkit.Bukkit;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
-import org.mapplestudio.votify.Votify;
+import net.mappleproject.votify.Votify;
 
 public class VotePartyBossBar {
 

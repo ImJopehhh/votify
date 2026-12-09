@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.commands;
+package net.mappleproject.votify.commands;
 
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.ComponentBuilder;
@@ -11,9 +11,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
-import org.mapplestudio.votify.Votify;
-import org.mapplestudio.votify.gui.PlayerGui;
-import org.mapplestudio.votify.util.ColorUtil;
+import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.gui.PlayerGui;
+import net.mappleproject.votify.util.ColorUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;

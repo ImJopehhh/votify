@@ -1,9 +1,9 @@
-package org.mapplestudio.votify.util;
+package net.mappleproject.votify.util;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
-import org.mapplestudio.votify.Votify;
+import net.mappleproject.votify.Votify;
 
 import java.io.OutputStream;
 import java.net.HttpURLConnection;

@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.listeners;
+package net.mappleproject.votify.listeners;
 
 import com.vexsoftware.votifier.model.Vote;
 import com.vexsoftware.votifier.model.VotifierEvent;
@@ -13,8 +13,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.mapplestudio.votify.Votify;
-import org.mapplestudio.votify.util.ColorUtil;
+import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.util.ColorUtil;
 
 import java.util.ArrayList;
 import java.util.List;

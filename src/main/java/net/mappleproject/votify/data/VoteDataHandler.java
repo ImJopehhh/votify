@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.data;
+package net.mappleproject.votify.data;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -16,8 +16,8 @@ import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
-import org.mapplestudio.votify.Votify;
-import org.mapplestudio.votify.util.ColorUtil;
+import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.util.ColorUtil;
 
 import java.io.File;
 import java.io.IOException;

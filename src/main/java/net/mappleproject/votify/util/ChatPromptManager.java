@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.util;
+package net.mappleproject.votify.util;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;

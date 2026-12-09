@@ -1,9 +1,9 @@
-package org.mapplestudio.votify.placeholders;
+package net.mappleproject.votify.placeholders;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
-import org.mapplestudio.votify.Votify;
+import net.mappleproject.votify.Votify;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.listeners;
+package net.mappleproject.votify.listeners;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -6,8 +6,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.mapplestudio.votify.Votify;
-import org.mapplestudio.votify.util.ColorUtil;
+import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.util.ColorUtil;
 
 public class JoinListener implements Listener {
 

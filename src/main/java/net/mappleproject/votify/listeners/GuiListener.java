@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.listeners;
+package net.mappleproject.votify.listeners;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -11,11 +11,11 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.mapplestudio.votify.Votify;
-import org.mapplestudio.votify.gui.PlayerGui;
-import org.mapplestudio.votify.gui.RewardEditor;
-import org.mapplestudio.votify.gui.RewardTypeSelectGui;
-import org.mapplestudio.votify.gui.ServiceRewardEditor;
+import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.gui.PlayerGui;
+import net.mappleproject.votify.gui.RewardEditor;
+import net.mappleproject.votify.gui.RewardTypeSelectGui;
+import net.mappleproject.votify.gui.ServiceRewardEditor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -216,21 +216,21 @@ public class GuiListener implements Listener {
                 if (sitesSec != null && clickedItem.hasItemMeta() && clickedItem.getItemMeta().hasDisplayName()) {
                     String itemName = clickedItem.getItemMeta().getDisplayName();
                     for (String key : sitesSec.getKeys(false)) {
-                        String siteName = org.mapplestudio.votify.util.ColorUtil.colorize(sitesSec.getString(key + ".name", key));
+                        String siteName = net.mappleproject.votify.util.ColorUtil.colorize(sitesSec.getString(key + ".name", key));
                         if (itemName.equals(siteName)) {
                             String url = sitesSec.getString(key + ".url", "");
                             player.closeInventory();
                             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
 
                             net.md_5.bungee.api.chat.TextComponent msg = new net.md_5.bungee.api.chat.TextComponent(
-                                    org.mapplestudio.votify.util.ColorUtil.colorize("&bVote link for " + siteName + "&7: "));
+                                    net.mappleproject.votify.util.ColorUtil.colorize("&bVote link for " + siteName + "&7: "));
                             net.md_5.bungee.api.chat.TextComponent linkBtn = new net.md_5.bungee.api.chat.TextComponent(
-                                    org.mapplestudio.votify.util.ColorUtil.colorize("&a&l[CLICK TO OPEN LINK]"));
+                                    net.mappleproject.votify.util.ColorUtil.colorize("&a&l[CLICK TO OPEN LINK]"));
                             linkBtn.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(
                                     net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL, url));
                             linkBtn.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(
                                     net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT,
-                                    new net.md_5.bungee.api.chat.ComponentBuilder(org.mapplestudio.votify.util.ColorUtil.colorize("&bClick to open:\n&f" + url)).create()));
+                                    new net.md_5.bungee.api.chat.ComponentBuilder(net.mappleproject.votify.util.ColorUtil.colorize("&bClick to open:\n&f" + url)).create()));
                             msg.addExtra(linkBtn);
                             player.spigot().sendMessage(msg);
                             return;

@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.gui;
+package net.mappleproject.votify.gui;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -9,7 +9,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.mapplestudio.votify.Votify;
+import net.mappleproject.votify.Votify;
 
 import java.util.ArrayList;
 import java.util.List;

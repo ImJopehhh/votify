@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.commands;
+package net.mappleproject.votify.commands;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -9,9 +9,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
-import org.mapplestudio.votify.Votify;
-import org.mapplestudio.votify.gui.RewardEditor;
-import org.mapplestudio.votify.util.ColorUtil;
+import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.gui.RewardEditor;
+import net.mappleproject.votify.util.ColorUtil;
 
 import java.util.*;
 

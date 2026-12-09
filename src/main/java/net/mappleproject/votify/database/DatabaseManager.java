@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.database;
+package net.mappleproject.votify.database;
 
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;

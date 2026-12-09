@@ -1,4 +1,4 @@
-package org.mapplestudio.votify.util;
+package net.mappleproject.votify.util;
 
 import net.md_5.bungee.api.ChatColor;
 

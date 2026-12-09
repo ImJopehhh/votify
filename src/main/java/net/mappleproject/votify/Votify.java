@@ -1,22 +1,22 @@
-package org.mapplestudio.votify;
+package net.mappleproject.votify;
 
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.mapplestudio.votify.commands.VotifyAdminCommand;
-import org.mapplestudio.votify.commands.VotifyCommand;
-import org.mapplestudio.votify.data.VoteDataHandler;
-import org.mapplestudio.votify.listeners.GuiListener;
-import org.mapplestudio.votify.listeners.JoinListener;
-import org.mapplestudio.votify.listeners.VoteListener;
-import org.mapplestudio.votify.placeholders.VotifyExpansion;
-import org.mapplestudio.votify.util.DiscordWebhookManager;
+import net.mappleproject.votify.commands.VotifyAdminCommand;
+import net.mappleproject.votify.commands.VotifyCommand;
+import net.mappleproject.votify.data.VoteDataHandler;
+import net.mappleproject.votify.listeners.GuiListener;
+import net.mappleproject.votify.listeners.JoinListener;
+import net.mappleproject.votify.listeners.VoteListener;
+import net.mappleproject.votify.placeholders.VotifyExpansion;
+import net.mappleproject.votify.util.DiscordWebhookManager;
 
-import org.mapplestudio.votify.database.DataMigrator;
-import org.mapplestudio.votify.database.DatabaseManager;
-import org.mapplestudio.votify.util.ChatPromptManager;
-import org.mapplestudio.votify.util.ColorUtil;
-import org.mapplestudio.votify.util.VotePartyBossBar;
+import net.mappleproject.votify.database.DataMigrator;
+import net.mappleproject.votify.database.DatabaseManager;
+import net.mappleproject.votify.util.ChatPromptManager;
+import net.mappleproject.votify.util.ColorUtil;
+import net.mappleproject.votify.util.VotePartyBossBar;
 
 import java.io.File;
 import java.io.IOException;
