@@ -14,9 +14,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.mapplestudio.votify.Votify;
+import org.mapplestudio.votify.util.ColorUtil;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class VoteListener implements Listener {
 
@@ -53,7 +55,11 @@ public class VoteListener implements Listener {
     // Helper method to find player case-insensitively
     private OfflinePlayer getOfflinePlayerCaseInsensitive(String username) {
         // First, check if player is online (fastest and most accurate)
-        Player onlinePlayer = Bukkit.getPlayer(username);
+        Player onlinePlayer = Bukkit.getPlayerExact(username);
+        if (onlinePlayer != null) {
+            return onlinePlayer;
+        }
+        onlinePlayer = Bukkit.getPlayer(username);
         if (onlinePlayer != null) {
             return onlinePlayer;
         }
@@ -63,6 +69,13 @@ public class VoteListener implements Listener {
         if (offlinePlayer.hasPlayedBefore()) {
             return offlinePlayer;
         }
+
+        // Third, scan offline players case-insensitively
+        for (OfflinePlayer op : Bukkit.getOfflinePlayers()) {
+            if (op.getName() != null && op.getName().equalsIgnoreCase(username)) {
+                return op;
+            }
+        }
         
         return offlinePlayer;
     }
@@ -70,7 +83,7 @@ public class VoteListener implements Listener {
     public void processVote(OfflinePlayer offlinePlayer, String serviceName, String username) {
         String playerName = offlinePlayer.getName() != null ? offlinePlayer.getName() : username;
 
-        // 1. Update Stats (Thread-safe config handling required in DataHandler)
+        // 1. Update Stats (Thread-safe config handling in DataHandler)
         plugin.getVoteDataHandler().addVote(offlinePlayer.getUniqueId(), serviceName);
         
         // 2. Queue Rewards
@@ -85,7 +98,7 @@ public class VoteListener implements Listener {
                 broadcastMsg = broadcastMsg.replace("%prefix%", prefix)
                                            .replace("%player%", playerName)
                                            .replace("%service%", serviceName);
-                Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', broadcastMsg));
+                Bukkit.broadcastMessage(ColorUtil.colorize(broadcastMsg));
             }
             
             // Try to process queue immediately if online
@@ -100,25 +113,75 @@ public class VoteListener implements Listener {
 
     private void queueRewards(OfflinePlayer offlinePlayer, String serviceName, String playerName) {
         ConfigurationSection rewardsConfig = plugin.getVoteRewardsConfig().getConfigurationSection("rewards");
-        if (rewardsConfig == null) return;
+        List<String> rewards = new ArrayList<>();
 
-        List<String> rewards;
-        if (rewardsConfig.contains(serviceName)) {
-            rewards = rewardsConfig.getStringList(serviceName);
-        } else {
-            String safeServiceName = serviceName.replace(".", "_");
-             if (rewardsConfig.contains(safeServiceName)) {
-                rewards = rewardsConfig.getStringList(safeServiceName);
+        if (rewardsConfig != null) {
+            if (rewardsConfig.contains(serviceName)) {
+                rewards = rewardsConfig.getStringList(serviceName);
             } else {
-                rewards = rewardsConfig.getStringList("default");
+                String safeServiceName = serviceName.replace(".", "_");
+                if (rewardsConfig.contains(safeServiceName)) {
+                    rewards = rewardsConfig.getStringList(safeServiceName);
+                } else {
+                    rewards = rewardsConfig.getStringList("default");
+                }
             }
         }
 
+        List<String> queuedRewards = new ArrayList<>();
         for (String rewardString : rewards) {
-            // Replace %player% here so it's ready for execution
-            rewardString = rewardString.replace("%player%", playerName);
-            plugin.getVoteDataHandler().addPendingReward(offlinePlayer.getUniqueId(), rewardString);
+            queuedRewards.add(rewardString.replace("%player%", playerName));
         }
+
+        // 1. Lucky Vote Engine (Chance-based rewards)
+        if (plugin.getVoteRewardsConfig().getBoolean("lucky-rewards.enabled", false)) {
+            ConfigurationSection tiers = plugin.getVoteRewardsConfig().getConfigurationSection("lucky-rewards.tiers");
+            if (tiers != null) {
+                double roll = ThreadLocalRandom.current().nextDouble() * 100.0;
+                for (String tierKey : tiers.getKeys(false)) {
+                    double chance = tiers.getDouble(tierKey + ".chance", 0.0);
+                    if (roll <= chance) {
+                        List<String> luckyRewards = tiers.getStringList(tierKey + ".rewards");
+                        for (String r : luckyRewards) {
+                            queuedRewards.add(r.replace("%player%", playerName));
+                        }
+                        String broadcast = tiers.getString(tierKey + ".broadcast", "");
+                        if (broadcast != null && !broadcast.isEmpty()) {
+                            String finalBcast = ColorUtil.colorize(broadcast.replace("%player%", playerName));
+                            Bukkit.getScheduler().runTask(plugin, () -> Bukkit.broadcastMessage(finalBcast));
+                        }
+                        break; // Award one lucky tier per roll
+                    }
+                }
+            }
+        }
+
+        // 2. Vote Milestones Engine (Cumulative Total Votes Rewards)
+        if (plugin.getVoteRewardsConfig().getBoolean("milestones.enabled", false)) {
+            ConfigurationSection goals = plugin.getVoteRewardsConfig().getConfigurationSection("milestones.goals");
+            if (goals != null) {
+                int totalVotes = plugin.getVoteDataHandler().getPlayerStat(offlinePlayer.getUniqueId(), "total");
+                for (String goalStr : goals.getKeys(false)) {
+                    try {
+                        int goal = Integer.parseInt(goalStr);
+                        if (totalVotes >= goal && !plugin.getVoteDataHandler().hasClaimedMilestone(offlinePlayer.getUniqueId(), goal)) {
+                            plugin.getVoteDataHandler().addClaimedMilestone(offlinePlayer.getUniqueId(), goal);
+                            List<String> milestoneRewards = goals.getStringList(goalStr + ".rewards");
+                            for (String r : milestoneRewards) {
+                                queuedRewards.add(r.replace("%player%", playerName));
+                            }
+                            String broadcast = goals.getString(goalStr + ".broadcast", "");
+                            if (broadcast != null && !broadcast.isEmpty()) {
+                                String finalBcast = ColorUtil.colorize(broadcast.replace("%player%", playerName));
+                                Bukkit.getScheduler().runTask(plugin, () -> Bukkit.broadcastMessage(finalBcast));
+                            }
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        }
+
+        plugin.getVoteDataHandler().addPendingRewards(offlinePlayer.getUniqueId(), queuedRewards);
     }
 
     public void processPendingRewards(Player player) {
@@ -145,7 +208,7 @@ public class VoteListener implements Listener {
             case "message":
                 String prefix = plugin.getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
                 value = value.replace("%prefix%", prefix);
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', value));
+                player.sendMessage(ColorUtil.colorize(value));
                 break;
             case "item":
                 giveItem(player, value);
@@ -156,8 +219,8 @@ public class VoteListener implements Listener {
     }
 
     private void giveItem(Player player, String itemString) {
-        String[] parts = itemString.split(" ");
-        if (parts.length == 0) return;
+        String[] parts = itemString.trim().split("\\s+");
+        if (parts.length == 0 || parts[0].isEmpty()) return;
 
         Material material = Material.matchMaterial(parts[0].toUpperCase());
         if (material == null) {
@@ -166,29 +229,60 @@ public class VoteListener implements Listener {
         }
 
         int amount = 1;
+        int startIndex = 1;
         if (parts.length > 1) {
             try {
                 amount = Integer.parseInt(parts[1]);
-            } catch (NumberFormatException e) {
+                startIndex = 2;
+            } catch (NumberFormatException ignored) {
+                // parts[1] is not a number, keep amount at 1 and inspect from index 1
             }
         }
 
-        ItemStack item = new ItemStack(material, amount);
+        ItemStack item = new ItemStack(material, Math.max(1, amount));
         ItemMeta meta = item.getItemMeta();
 
         if (meta != null) {
-            for (int i = 2; i < parts.length; i++) {
+            for (int i = startIndex; i < parts.length; i++) {
                 String arg = parts[i];
-                if (arg.startsWith("name:")) {
+                String lowerArg = arg.toLowerCase();
+                if (lowerArg.startsWith("name:")) {
                     String displayName = arg.substring(5).replace("_", " ");
-                    meta.setDisplayName(ChatColor.translateAlternateColorCodes('&', displayName));
-                } else if (arg.startsWith("lore:")) {
+                    meta.setDisplayName(ColorUtil.colorize(displayName));
+                } else if (lowerArg.startsWith("lore:")) {
                     String[] loreLines = arg.substring(5).split("\\|");
                     List<String> lore = new ArrayList<>();
                     for (String line : loreLines) {
-                        lore.add(ChatColor.translateAlternateColorCodes('&', line.replace("_", " ")));
+                        lore.add(ColorUtil.colorize(line.replace("_", " ")));
                     }
                     meta.setLore(lore);
+                } else if (lowerArg.startsWith("enchant:")) {
+                    String[] enchantParts = arg.substring(8).split(":");
+                    if (enchantParts.length > 0) {
+                        String enchantName = enchantParts[0];
+                        int level = 1;
+                        if (enchantParts.length > 1) {
+                            try {
+                                level = Integer.parseInt(enchantParts[1]);
+                            } catch (NumberFormatException ignored) {}
+                        }
+                        org.bukkit.enchantments.Enchantment enchantment = org.bukkit.enchantments.Enchantment.getByName(enchantName.toUpperCase());
+                        if (enchantment == null) {
+                            try {
+                                enchantment = org.bukkit.enchantments.Enchantment.getByKey(org.bukkit.NamespacedKey.minecraft(enchantName.toLowerCase()));
+                            } catch (Throwable ignored) {}
+                        }
+                        if (enchantment != null) {
+                            meta.addEnchant(enchantment, level, true);
+                        } else {
+                            plugin.getLogger().warning("Unknown enchantment: " + enchantName);
+                        }
+                    }
+                } else if (lowerArg.startsWith("custommodeldata:")) {
+                    try {
+                        int cmd = Integer.parseInt(arg.substring(16));
+                        meta.setCustomModelData(cmd);
+                    } catch (NumberFormatException ignored) {}
                 }
             }
             item.setItemMeta(meta);

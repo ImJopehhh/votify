@@ -12,6 +12,12 @@ import org.mapplestudio.votify.listeners.VoteListener;
 import org.mapplestudio.votify.placeholders.VotifyExpansion;
 import org.mapplestudio.votify.util.DiscordWebhookManager;
 
+import org.mapplestudio.votify.database.DataMigrator;
+import org.mapplestudio.votify.database.DatabaseManager;
+import org.mapplestudio.votify.util.ChatPromptManager;
+import org.mapplestudio.votify.util.ColorUtil;
+import org.mapplestudio.votify.util.VotePartyBossBar;
+
 import java.io.File;
 import java.io.IOException;
 
@@ -23,6 +29,9 @@ public final class Votify extends JavaPlugin {
     private VoteDataHandler voteDataHandler;
     private VoteListener voteListener;
     private DiscordWebhookManager webhookManager;
+    private DatabaseManager databaseManager;
+    private ChatPromptManager chatPromptManager;
+    private VotePartyBossBar bossBar;
 
     @Override
     public void onEnable() {
@@ -40,11 +49,30 @@ public final class Votify extends JavaPlugin {
         saveDefaultConfig();
         createVoteRewardsConfig();
 
+        // Chat Prompt Manager
+        this.chatPromptManager = new ChatPromptManager(this);
+
+        // Database / Storage
+        if (getConfig().getString("storage.type", "SQLITE").equalsIgnoreCase("SQLITE")) {
+            try {
+                this.databaseManager = new DatabaseManager(this);
+                this.databaseManager.initialize();
+                getLogger().info("Successfully initialized SQLite database!");
+                DataMigrator.migrateIfNecessary(this, databaseManager);
+            } catch (Exception e) {
+                getLogger().severe("Failed to initialize SQLite database! Falling back to YAML storage: " + e.getMessage());
+                this.databaseManager = null;
+            }
+        }
+
         // Data
         this.voteDataHandler = new VoteDataHandler(this);
 
         // Discord Webhook
         this.webhookManager = new DiscordWebhookManager(this);
+
+        // Vote Party BossBar
+        this.bossBar = new VotePartyBossBar(this);
 
         // Listeners
         this.voteListener = new VoteListener(this);
@@ -67,11 +95,28 @@ public final class Votify extends JavaPlugin {
             getLogger().info("Successfully hooked into PlaceholderAPI!");
         }
 
+        // Schedule periodic check for monthly and weekly resets (every 15 minutes = 18000 ticks)
+        getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
+            if (voteDataHandler != null) {
+                voteDataHandler.checkMonthlyReset();
+                voteDataHandler.checkWeeklyReset();
+            }
+        }, 18000L, 18000L);
+
         getLogger().info("Votify has been enabled!");
     }
 
     @Override
     public void onDisable() {
+        if (bossBar != null) {
+            bossBar.cleanup();
+        }
+        if (voteDataHandler != null) {
+            voteDataHandler.saveVoteDataSync();
+        }
+        if (databaseManager != null) {
+            databaseManager.close();
+        }
         getLogger().info("Votify has been disabled!");
     }
 
@@ -114,6 +159,25 @@ public final class Votify extends JavaPlugin {
 
     public DiscordWebhookManager getWebhookManager() {
         return webhookManager;
+    }
+
+    public DatabaseManager getDatabaseManager() {
+        return databaseManager;
+    }
+
+    public ChatPromptManager getChatPromptManager() {
+        return chatPromptManager;
+    }
+
+    public VotePartyBossBar getBossBar() {
+        return bossBar;
+    }
+
+    public String getMessage(String key) {
+        String raw = getConfig().getString("messages." + key, "");
+        if (raw == null || raw.isEmpty()) return "";
+        String prefix = getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
+        return ColorUtil.colorize(raw.replace("%prefix%", prefix));
     }
 
     public static Votify getInstance() {

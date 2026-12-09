@@ -10,6 +10,11 @@ debug: false
 # Time to wait after a player joins before giving pending rewards.
 login-delay: 5
 
+# Storage Configuration
+# Options: "SQLITE" (Recommended high-performance database) or "YAML" (legacy flatfile)
+storage:
+  type: "SQLITE"
+
 # Discord Webhook Configuration
 discord:
   # Webhook for vote notifications (sent every time someone votes)
@@ -58,7 +63,7 @@ messages:
   vote-received: "&aThanks, &e%player%&a, for voting on &e%service%&a!"
   # Message sent to the whole server (Global Broadcast)
   # Leave empty "" to disable.
-  broadcast: "&b%player% &7just voted on &e%service%&7and received a reward!"
+  broadcast: "&b%player% &7just voted on &e%service% &7and received a reward!"
   
   player-not-found: "%prefix% &cPlayer %player% not found."
   no-permission: "%prefix% &cYou don't have permission to use this command."
@@ -71,3 +76,43 @@ messages:
       - "&d&lVOTE PARTY!"
       - "&7The vote goal has been reached! Everyone online receives a reward!"
       - ""
+
+# Voting Websites Configuration
+# These are displayed in /vote and /vote sites
+vote-sites:
+  planetminecraft:
+    name: "&#38bdf8PlanetMinecraft"
+    material: "DIAMOND"
+    url: "https://www.planetminecraft.com/server/your-server/vote/"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+  topg:
+    name: "&#f59e0bTopG"
+    material: "GOLD_INGOT"
+    url: "https://topg.org/minecraft-servers/server-12345"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+  minecraft-mp:
+    name: "&#10b981Minecraft-MP"
+    material: "EMERALD"
+    url: "https://minecraft-mp.com/server/12345/vote/"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+
+# Vote Party BossBar Settings
+voteparty:
+  bossbar:
+    enabled: true
+    title: "&#d946ef&lVOTE PARTY: &e%current%&7/&6%required% votes &8(&b%percent%%&8)"
+    color: "PURPLE"
+    style: "SOLID"
+
