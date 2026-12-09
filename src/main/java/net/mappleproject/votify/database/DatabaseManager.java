@@ -299,6 +299,44 @@ public class DatabaseManager {
         }
     }
 
+    /**
+     * Atomically fetches and clears pending rewards for a player in one transaction
+     * so concurrent incoming votes cannot be lost between read and delete.
+     */
+    public List<String> popPendingRewards(UUID uuid) {
+        synchronized (lock) {
+            List<String> list = new ArrayList<>();
+            String selectSql = "SELECT reward_string FROM votify_queue WHERE uuid = ? ORDER BY id ASC;";
+            String deleteSql = "DELETE FROM votify_queue WHERE uuid = ?;";
+            try {
+                connection.setAutoCommit(false);
+                try (PreparedStatement ps = connection.prepareStatement(selectSql)) {
+                    ps.setString(1, uuid.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            list.add(rs.getString("reward_string"));
+                        }
+                    }
+                }
+                if (!list.isEmpty()) {
+                    try (PreparedStatement del = connection.prepareStatement(deleteSql)) {
+                        del.setString(1, uuid.toString());
+                        del.executeUpdate();
+                    }
+                }
+                connection.commit();
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                try {
+                    connection.rollback();
+                    connection.setAutoCommit(true);
+                } catch (SQLException ignored) {}
+                plugin.getLogger().severe("Error popping pending rewards: " + e.getMessage());
+            }
+            return list;
+        }
+    }
+
     public void storeUnclaimedReward(String monthKey, UUID uuid, int rank) {
         synchronized (lock) {
             String sql = "INSERT INTO votify_unclaimed (month_key, uuid, rank, timestamp) VALUES (?, ?, ?, ?);";

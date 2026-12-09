@@ -4,7 +4,7 @@ main: net.mappleproject.votify.Votify
 api-version: 1.16
 author: ImJopeh
 description: A professional voter reward plugin.
-softdepend: [Votifier, PlaceholderAPI]
+softdepend: [Votifier, NuVotifier, PlaceholderAPI]
 
 commands:
   votify:

@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.votifier.VoteInputValidator;
 
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -236,9 +237,9 @@ public class DiscordWebhookManager {
      */
     private String resolve(String text, String player, String service, String month, String server, int totalVotes) {
         if (text == null) return "";
-        if (player != null) text = text.replace("%player%", player);
-        if (service != null) text = text.replace("%service%", service);
-        if (month != null) text = text.replace("%month%", month);
+        if (player != null) text = text.replace("%player%", VoteInputValidator.sanitizeWebhookText(player));
+        if (service != null) text = text.replace("%service%", VoteInputValidator.sanitizeWebhookText(service));
+        if (month != null) text = text.replace("%month%", VoteInputValidator.sanitizeWebhookText(month));
         if (server != null) text = text.replace("%server%", server);
         text = text.replace("%total_votes%", String.valueOf(totalVotes));
         return text;

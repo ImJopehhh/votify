@@ -11,6 +11,9 @@ import org.bukkit.entity.Player;
 import net.mappleproject.votify.Votify;
 import net.mappleproject.votify.gui.RewardEditor;
 import net.mappleproject.votify.util.ChatUI;
+import net.mappleproject.votify.votifier.BuiltInVotifierServer;
+import net.mappleproject.votify.votifier.IncomingVoteRateLimiter;
+import net.mappleproject.votify.votifier.VotifierKeyManager;
 
 import java.util.*;
 
@@ -123,6 +126,7 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
             case "reload":
                 plugin.reloadConfig();
                 plugin.reloadVoteRewardsConfig();
+                plugin.reloadVoteReceiver();
                 if (plugin.getBossBar() != null) {
                     plugin.getBossBar().init();
                 }
@@ -144,6 +148,14 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 plugin.getWebhookManager().sendTestWebhook(sender);
+                break;
+
+            case "votifier":
+                if (args.length < 2 || !args[1].equalsIgnoreCase("status")) {
+                    ChatUI.sendError(sender, "Usage: /votifyadmin votifier status");
+                    return true;
+                }
+                showVotifierStatus(sender);
                 break;
 
             default:
@@ -226,7 +238,54 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
         ChatUI.sendCommand(sender, "/votifyadmin topvoter <leaderboard|givereward|rewards>", "Manage top voters.");
         ChatUI.sendCommand(sender, "/votifyadmin editor", "Open in-game reward editor GUI.");
         ChatUI.sendCommand(sender, "/votifyadmin webhook test", "Send a test Discord webhook.");
+        ChatUI.sendCommand(sender, "/votifyadmin votifier status", "View Votifier listener status.");
         ChatUI.sendCommand(sender, "/votifyadmin reload", "Reload configuration.");
+        ChatUI.sendFooter(sender);
+    }
+
+    private void showVotifierStatus(CommandSender sender) {
+        ChatUI.sendHeader(sender, "VOTIFY", "VOTIFIER STATUS");
+        Votify.ReceiverMode mode = plugin.getReceiverMode();
+        String modeLabel;
+        switch (mode) {
+            case EXTERNAL_VOTIFIER:
+                modeLabel = "&#2ed573&lExternal NuVotifier/Votifier &7(Priority)";
+                break;
+            case BUILT_IN:
+                modeLabel = "&#2ed573&lBuilt-in Listener &7(Active)";
+                break;
+            case BIND_FAILED:
+                modeLabel = "&#ff4757&lBuilt-in Listener &7(Bind Failed)";
+                break;
+            default:
+                modeLabel = "&#ffa502&lDisabled";
+                break;
+        }
+        ChatUI.sendItem(sender, "Receiver Mode", modeLabel);
+
+        if (mode == Votify.ReceiverMode.BUILT_IN && plugin.getBuiltInVotifierServer() != null) {
+            BuiltInVotifierServer server = plugin.getBuiltInVotifierServer();
+            VotifierKeyManager keyManager = plugin.getVotifierKeyManager();
+            IncomingVoteRateLimiter limiter = plugin.getVoteRateLimiter();
+            boolean disableV1 = plugin.getConfig().getBoolean("votifier.built-in.disable-v1", false);
+            String protocols = disableV1 ? "Votifier v2 only" : "Votifier v2 + Votifier v1";
+
+            ChatUI.sendItem(sender, "Bind Address", "&f" + server.getHost() + ":" + server.getBoundPort());
+            ChatUI.sendItem(sender, "Protocols", "&#00c6ff" + protocols);
+            ChatUI.sendItem(sender, "Default Token", "&e" + (keyManager != null ? keyManager.getMaskedDefaultToken() : "Not configured"));
+            ChatUI.sendItem(sender, "RSA Public Key", "&7plugins/Votify/rsa/public.key");
+            if (limiter != null) {
+                ChatUI.sendItem(sender, "Blocked Requests",
+                        "&#ffa502" + limiter.getBlockedRateLimitCount() + " &7(Rate Limit) / &#ff4757"
+                                + limiter.getBlockedReplayCount() + " &7(Replay)");
+            }
+        } else if (mode == Votify.ReceiverMode.BIND_FAILED) {
+            ChatUI.sendItem(sender, "Error", "&#ff4757" + plugin.getLastVotifierBindError());
+        } else if (mode == Votify.ReceiverMode.EXTERNAL_VOTIFIER) {
+            ChatUI.sendItem(sender, "Details", "&7Votes are handled by the external Votifier/NuVotifier plugin.");
+        } else {
+            ChatUI.sendItem(sender, "Details", "&7Enable votifier.built-in.enabled or install NuVotifier.");
+        }
         ChatUI.sendFooter(sender);
     }
 
@@ -245,6 +304,7 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
             completions.add("rewardsettings");
             completions.add("reload");
             completions.add("webhook");
+            completions.add("votifier");
             return completions;
         } else if (args.length == 2) {
             if (args[0].equalsIgnoreCase("party")) {
@@ -264,6 +324,10 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
             } else if (args[0].equalsIgnoreCase("webhook")) {
                 List<String> completions = new ArrayList<>();
                 completions.add("test");
+                return completions;
+            } else if (args[0].equalsIgnoreCase("votifier")) {
+                List<String> completions = new ArrayList<>();
+                completions.add("status");
                 return completions;
             }
         } else if (args.length == 4 && args[0].equalsIgnoreCase("setvotes")) {

@@ -1,55 +1,61 @@
 package net.mappleproject.votify.listeners;
 
-import com.vexsoftware.votifier.model.Vote;
-import com.vexsoftware.votifier.model.VotifierEvent;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import net.mappleproject.votify.Votify;
 import net.mappleproject.votify.util.ChatUI;
 import net.mappleproject.votify.util.ColorUtil;
+import net.mappleproject.votify.votifier.VoteInputValidator;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class VoteListener implements Listener {
+public class VoteListener {
 
     private final Votify plugin;
+    private final ConcurrentHashMap<UUID, Object> playerLocks = new ConcurrentHashMap<>();
 
     public VoteListener(Votify plugin) {
         this.plugin = plugin;
     }
 
-    @EventHandler(priority = EventPriority.NORMAL)
-    public void onVotifierEvent(VotifierEvent event) {
-        Vote vote = event.getVote();
-        String username = vote.getUsername();
-        String serviceName = vote.getServiceName();
+    /**
+     * Entrypoint for both the external NuVotifier hook and the built-in TCP Votifier server.
+     * Validates untrusted username/service inputs before scheduling asynchronous lookup.
+     */
+    public void handleIncomingVote(String username, String serviceName, String address) {
+        if (!VoteInputValidator.isValidUsername(username)) {
+            plugin.getLogger().warning("[Security] Rejected incoming vote with invalid username from "
+                    + VoteInputValidator.sanitizeAddress(address) + ".");
+            return;
+        }
+        String safeService = (serviceName == null || serviceName.isBlank()) ? "default" : serviceName.trim();
+        if (!VoteInputValidator.isValidServiceName(safeService)) {
+            plugin.getLogger().warning("[Security] Rejected incoming vote with invalid service name from "
+                    + VoteInputValidator.sanitizeAddress(address) + ".");
+            return;
+        }
 
         if (plugin.getConfig().getBoolean("debug", false)) {
-            plugin.getLogger().info("Received a vote for " + username + " from " + serviceName);
+            plugin.getLogger().info("Received a vote for " + username + " from " + safeService
+                    + " (" + VoteInputValidator.sanitizeAddress(address) + ")");
         }
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            // 1. Try to find player (Case-Insensitive Check for Offline Mode)
             OfflinePlayer offlinePlayer = getOfflinePlayerCaseInsensitive(username);
-            
-            // 2. Validate Player
             if (offlinePlayer == null || (!offlinePlayer.hasPlayedBefore() && !offlinePlayer.isOnline())) {
                 plugin.getLogger().warning("Ignored vote from " + username + " (Player has never joined the server).");
                 return;
             }
-
-            processVote(offlinePlayer, serviceName, username);
+            processVote(offlinePlayer, safeService, username);
         });
     }
 
@@ -82,13 +88,24 @@ public class VoteListener implements Listener {
     }
 
     public void processVote(OfflinePlayer offlinePlayer, String serviceName, String username) {
-        String playerName = offlinePlayer.getName() != null ? offlinePlayer.getName() : username;
+        String candidateName = offlinePlayer.getName() != null ? offlinePlayer.getName() : username;
+        if (!VoteInputValidator.isValidUsername(candidateName)) {
+            plugin.getLogger().warning("[Security] Aborted vote processing: invalid resolved player name.");
+            return;
+        }
+        String safeService = (serviceName != null && VoteInputValidator.isValidServiceName(serviceName))
+                ? serviceName
+                : "default";
 
-        // 1. Update Stats (Thread-safe config handling in DataHandler)
-        plugin.getVoteDataHandler().addVote(offlinePlayer.getUniqueId(), serviceName);
-        
-        // 2. Queue Rewards
-        queueRewards(offlinePlayer, serviceName, playerName);
+        UUID playerUuid = offlinePlayer.getUniqueId();
+        Object lock = playerLocks.computeIfAbsent(playerUuid, k -> new Object());
+        synchronized (lock) {
+            // 1. Update Stats (Thread-safe config handling in DataHandler)
+            plugin.getVoteDataHandler().addVote(playerUuid, safeService);
+
+            // 2. Queue Rewards & Atomic Milestone Evaluation
+            queueRewards(offlinePlayer, safeService, candidateName);
+        }
 
         // 3. Global Broadcast & Personal Message
         // Must run on main thread for broadcasting
@@ -97,11 +114,11 @@ public class VoteListener implements Listener {
             if (broadcastMsg != null && !broadcastMsg.isEmpty()) {
                 String prefix = plugin.getConfig().getString("messages.prefix", ChatUI.BRAND_PREFIX);
                 broadcastMsg = broadcastMsg.replace("%prefix%", prefix)
-                                           .replace("%player%", playerName)
-                                           .replace("%service%", serviceName);
+                                           .replace("%player%", candidateName)
+                                           .replace("%service%", safeService);
                 Bukkit.broadcastMessage(ColorUtil.colorize(broadcastMsg));
             }
-            
+
             // Try to process queue immediately if online
             if (offlinePlayer.isOnline()) {
                 processPendingRewards(offlinePlayer.getPlayer());
@@ -109,7 +126,7 @@ public class VoteListener implements Listener {
         });
 
         // 4. Discord Webhook Notification
-        plugin.getWebhookManager().sendVoteNotification(playerName, serviceName);
+        plugin.getWebhookManager().sendVoteNotification(candidateName, safeService);
     }
 
     private void queueRewards(OfflinePlayer offlinePlayer, String serviceName, String playerName) {
@@ -186,11 +203,9 @@ public class VoteListener implements Listener {
     }
 
     public void processPendingRewards(Player player) {
-        List<String> pending = plugin.getVoteDataHandler().getPendingRewards(player.getUniqueId());
+        if (player == null) return;
+        List<String> pending = plugin.getVoteDataHandler().popPendingRewards(player.getUniqueId());
         if (pending == null || pending.isEmpty()) return;
-
-        // Clear queue first to prevent duplication
-        plugin.getVoteDataHandler().clearPendingRewards(player.getUniqueId());
 
         for (String rewardString : pending) {
             processRewardString(player, rewardString);

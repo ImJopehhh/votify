@@ -15,6 +15,20 @@ login-delay: 5
 storage:
   type: "SQLITE"
 
+# Built-in Votifier Listener (used automatically when Votifier/NuVotifier is NOT installed)
+# If Votifier or NuVotifier is present, external Votifier always takes priority to avoid port conflicts.
+votifier:
+  built-in:
+    enabled: true
+    host: "0.0.0.0"
+    port: 8192
+    disable-v1: false
+    max-connections: 32
+    rate-limit-per-minute: 30
+    max-timestamp-skew-seconds: 300
+    tokens:
+      default: ""
+
 # Discord Webhook Configuration
 discord:
   # Webhook for vote notifications (sent every time someone votes)

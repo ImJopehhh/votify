@@ -300,37 +300,37 @@ public class VoteDataHandler {
     }
 
     public void addVotePartyVotes(int amount) {
-        int required = getVotePartyRequired();
-        int current = getVotePartyCurrent() + amount;
-        if (current >= required) {
-            resetVoteParty();
-            Bukkit.getScheduler().runTask(plugin, this::triggerVoteParty);
-        } else {
-            if (isSqlite()) {
-                plugin.getDatabaseManager().setMetaInt("voteparty_current", current);
+        synchronized (lock) {
+            int required = getVotePartyRequired();
+            int current = getVotePartyCurrent() + amount;
+            if (current >= required) {
+                resetVoteParty();
+                Bukkit.getScheduler().runTask(plugin, this::triggerVoteParty);
             } else {
-                synchronized (lock) {
+                if (isSqlite()) {
+                    plugin.getDatabaseManager().setMetaInt("voteparty_current", current);
+                } else {
                     getVoteData().set("voteparty.current", current);
+                    saveVoteData();
                 }
-                saveVoteData();
-            }
-            if (plugin.getBossBar() != null) {
-                plugin.getBossBar().update(current, required);
+                if (plugin.getBossBar() != null) {
+                    plugin.getBossBar().update(current, required);
+                }
             }
         }
     }
 
     public void resetVoteParty() {
-        if (isSqlite()) {
-            plugin.getDatabaseManager().setMetaInt("voteparty_current", 0);
-        } else {
-            synchronized (lock) {
+        synchronized (lock) {
+            if (isSqlite()) {
+                plugin.getDatabaseManager().setMetaInt("voteparty_current", 0);
+            } else {
                 getVoteData().set("voteparty.current", 0);
+                saveVoteData();
             }
-            saveVoteData();
-        }
-        if (plugin.getBossBar() != null) {
-            plugin.getBossBar().update(0, getVotePartyRequired());
+            if (plugin.getBossBar() != null) {
+                plugin.getBossBar().update(0, getVotePartyRequired());
+            }
         }
     }
 
@@ -445,6 +445,23 @@ public class VoteDataHandler {
             getVoteData().set("queue." + playerUUID.toString(), null);
         }
         saveVoteData();
+    }
+
+    public List<String> popPendingRewards(UUID playerUUID) {
+        if (isSqlite()) {
+            return plugin.getDatabaseManager().popPendingRewards(playerUUID);
+        }
+
+        List<String> pending;
+        synchronized (lock) {
+            pending = new ArrayList<>(getVoteData().getStringList("queue." + playerUUID.toString()));
+            if (pending.isEmpty()) {
+                return pending;
+            }
+            getVoteData().set("queue." + playerUUID.toString(), null);
+        }
+        saveVoteData();
+        return pending;
     }
 
     public void checkMonthlyReset() {
