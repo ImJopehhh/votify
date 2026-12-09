@@ -1,0 +1,86 @@
+# Votify Vote Rewards
+#
+# You can define different rewards for different voting websites.
+# Use "default" for websites that are not listed.
+#
+# Placeholders:
+# %player% - The player's name
+#
+# Reward Types:
+# - command: Executes a command from the console.
+# - message: Sends a message to the player.
+# - item: Gives an item to the player. (Example format: "item: DIAMOND 5 name:&aSuper_Diamond lore:&bFrom_Voting")
+
+rewards:
+  default:
+    - "message: &aThanks for voting, %player%!"
+    - "command: eco give %player% 100"
+    - "item: DIAMOND 1"
+
+  "minecraft-server.net":
+    - "message: &dThanks for voting on Minecraft-Server.net!"
+    - "command: give %player% golden_apple 5"
+    - "command: msg %player% You received a special reward!"
+
+topvoterrewards:
+  "1":
+    - "message: &6Congratulations! You are the #1 Top Voter of the month!"
+    - "command: eco give %player% 10000"
+    - "item: DIAMOND_BLOCK 5"
+  "2":
+    - "message: &eYou are the #2 Top Voter!"
+    - "command: eco give %player% 5000"
+  "3":
+    - "message: &eYou are the #3 Top Voter!"
+    - "command: eco give %player% 2500"
+  "4,5,6,7,8,9,10":
+    - "message: &aYou made it to the Top 10 Voters!"
+    - "command: eco give %player% 1000"
+
+voteparty:
+  enabled: true
+  votes-required: 50
+  rewards:
+    - "message: &#2ed573» &lVOTE PARTY:&r &fYou received &e5 Diamonds&f!"
+    - "item: DIAMOND 5"
+    - "command: eco give %player% 500"
+
+lucky-rewards:
+  enabled: true
+  tiers:
+    jackpot:
+      chance: 5.0
+      broadcast: "&#f5af19&lVOTIFY &#ffa502» &f%player% &7just hit the &#ffa502&l5% Jackpot Bonus&7!"
+      rewards:
+        - "command: eco give %player% 5000"
+        - "message: &#2ed573» &lLUCKY VOTE:&r &fCongratulations! You won the &e$5,000 Jackpot&f!"
+    bonus:
+      chance: 15.0
+      broadcast: ""
+      rewards:
+        - "command: eco give %player% 1000"
+        - "message: &#2ed573» &lLUCKY VOTE:&r &fYou won a &e$1,000 &fbonus cash reward!"
+
+milestones:
+  enabled: true
+  goals:
+    10:
+      broadcast: "&#f5af19&lVOTIFY &#ffa502» &f%player% &7reached &#00c6ff10 Total Votes&7!"
+      rewards:
+        - "command: give %player% diamond 5"
+        - "message: &#2ed573» &lMILESTONE:&r &fCongratulations on reaching &e10 total votes&f!"
+    25:
+      broadcast: "&#f5af19&lVOTIFY &#ffa502» &f%player% &7reached &#00c6ff25 Total Votes&7!"
+      rewards:
+        - "command: give %player% netherite_scrap 1"
+        - "message: &#2ed573» &lMILESTONE:&r &fCongratulations on reaching &e25 total votes&f!"
+    50:
+      broadcast: "&#f5af19&lVOTIFY &#ffa502» &f%player% &7reached &#00c6ff50 Total Votes&7!"
+      rewards:
+        - "command: give %player% netherite_ingot 1"
+        - "message: &#2ed573» &lMILESTONE:&r &fCongratulations on reaching &e50 total votes&f!"
+    100:
+      broadcast: "&#f5af19&lVOTIFY &#ffa502» &e&l%player% &7reached an epic &#ffa502&l100 Total Votes&7!"
+      rewards:
+        - "command: give %player% beacon 1"
+        - "message: &#2ed573» &lMILESTONE:&r &e&lLEGENDARY! &fYou reached &e100 total votes&f!"
