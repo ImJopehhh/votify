@@ -192,7 +192,7 @@ public class DiscordWebhookManager {
         }
 
         if (webhookUrl == null || webhookUrl.isEmpty() || webhookUrl.contains("...")) {
-            sender.sendMessage("§c[Votify] No valid webhook URL configured. Please set a webhook URL in config.yml.");
+            ChatUI.sendError(sender, "No valid webhook URL configured. Please set a webhook URL in config.yml.");
             return;
         }
 
@@ -219,9 +219,9 @@ public class DiscordWebhookManager {
             boolean success = sendSync(finalUrl, payload.toString());
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (success) {
-                    sender.sendMessage("§a[Votify] Test webhook sent successfully! Check your Discord channel.");
+                    ChatUI.sendSuccess(sender, "Test webhook sent successfully! Check your Discord channel.");
                 } else {
-                    sender.sendMessage("§c[Votify] Failed to send test webhook. Check console for errors.");
+                    ChatUI.sendError(sender, "Failed to send test webhook. Check console for errors.");
                 }
             });
         });

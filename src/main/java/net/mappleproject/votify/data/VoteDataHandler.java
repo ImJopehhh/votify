@@ -1,7 +1,6 @@
 package net.mappleproject.votify.data;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
@@ -17,6 +16,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
 import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.util.ChatUI;
 import net.mappleproject.votify.util.ColorUtil;
 
 import java.io.File;
@@ -167,7 +167,7 @@ public class VoteDataHandler {
                         plugin.getDatabaseManager().setMetaInt("voteparty_current", currentPartyVotes);
                         String progressMsg = plugin.getConfig().getString("messages.voteparty.progress");
                         if (progressMsg != null && !progressMsg.isEmpty()) {
-                            String prefix = plugin.getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
+                            String prefix = plugin.getConfig().getString("messages.prefix", ChatUI.BRAND_PREFIX);
                             progressMsg = progressMsg.replace("%prefix%", prefix)
                                                      .replace("%current_votes%", String.valueOf(currentPartyVotes))
                                                      .replace("%required_votes%", String.valueOf(requiredVotes));
@@ -227,7 +227,7 @@ public class VoteDataHandler {
                     // Send progress message
                     String progressMsg = plugin.getConfig().getString("messages.voteparty.progress");
                     if (progressMsg != null && !progressMsg.isEmpty()) {
-                        String prefix = plugin.getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
+                        String prefix = plugin.getConfig().getString("messages.prefix", ChatUI.BRAND_PREFIX);
                         progressMsg = progressMsg.replace("%prefix%", prefix)
                                                  .replace("%current_votes%", String.valueOf(currentPartyVotes))
                                                  .replace("%required_votes%", String.valueOf(requiredVotes));
@@ -275,8 +275,8 @@ public class VoteDataHandler {
                 player.playSound(loc, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
                 player.playSound(loc, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
                 player.sendTitle(
-                        ColorUtil.colorize("&d&lVOTE PARTY!"),
-                        ColorUtil.colorize("&fThe server vote goal has been reached!"),
+                        ColorUtil.gradient("VOTE PARTY!", ChatUI.BRAND_START_HEX, ChatUI.BRAND_END_HEX, true),
+                        ColorUtil.colorize("&7The server vote goal has been reached!"),
                         10, 70, 20
                 );
             } catch (Exception ignored) {}

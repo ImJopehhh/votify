@@ -14,6 +14,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import net.mappleproject.votify.Votify;
+import net.mappleproject.votify.util.ChatUI;
 import net.mappleproject.votify.util.ColorUtil;
 
 import java.util.ArrayList;
@@ -94,7 +95,7 @@ public class VoteListener implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             String broadcastMsg = plugin.getConfig().getString("messages.broadcast", "");
             if (broadcastMsg != null && !broadcastMsg.isEmpty()) {
-                String prefix = plugin.getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
+                String prefix = plugin.getConfig().getString("messages.prefix", ChatUI.BRAND_PREFIX);
                 broadcastMsg = broadcastMsg.replace("%prefix%", prefix)
                                            .replace("%player%", playerName)
                                            .replace("%service%", serviceName);
@@ -206,7 +207,7 @@ public class VoteListener implements Listener {
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), value);
                 break;
             case "message":
-                String prefix = plugin.getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
+                String prefix = plugin.getConfig().getString("messages.prefix", ChatUI.BRAND_PREFIX);
                 value = value.replace("%prefix%", prefix);
                 player.sendMessage(ColorUtil.colorize(value));
                 break;
@@ -290,7 +291,7 @@ public class VoteListener implements Listener {
         
         player.getInventory().addItem(item).forEach((index, remainingItem) -> {
              player.getWorld().dropItem(player.getLocation(), remainingItem);
-             player.sendMessage(ChatColor.RED + "Your inventory was full, so some items were dropped on the ground.");
+             ChatUI.sendWarning(player, "Your inventory was full, so some items were dropped on the ground.");
         });
     }
 }

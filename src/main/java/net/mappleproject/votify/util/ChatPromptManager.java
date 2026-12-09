@@ -1,7 +1,6 @@
 package net.mappleproject.votify.util;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -30,15 +29,15 @@ public class ChatPromptManager implements Listener {
     public void startPrompt(Player player, String promptTitle, PromptCallback callback) {
         activePrompts.put(player.getUniqueId(), callback);
         player.closeInventory();
-        player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&8&m----------------------------------------"));
-        player.sendMessage(ChatColor.translateAlternateColorCodes('&', promptTitle));
-        player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7Type your input in chat, or type &c&ncancel&7 to abort."));
-        player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&8&m----------------------------------------"));
+        ChatUI.sendHeader(player, "VOTIFY", "CHAT INPUT");
+        ChatUI.sendBullet(player, promptTitle);
+        ChatUI.sendLine(player, "&7Type your input in chat, or type &c&ncancel&7 to abort.");
+        ChatUI.sendFooter(player);
     }
 
     public void cancelPrompt(Player player) {
         activePrompts.remove(player.getUniqueId());
-        player.sendMessage(ChatColor.RED + "Prompt cancelled.");
+        ChatUI.sendWarning(player, "Prompt cancelled.");
     }
 
     public boolean hasPrompt(Player player) {
@@ -55,7 +54,7 @@ public class ChatPromptManager implements Listener {
             String message = event.getMessage().trim();
 
             if (message.equalsIgnoreCase("cancel")) {
-                player.sendMessage(ChatColor.RED + "Operation cancelled.");
+                ChatUI.sendWarning(player, "Operation cancelled.");
                 return;
             }
 

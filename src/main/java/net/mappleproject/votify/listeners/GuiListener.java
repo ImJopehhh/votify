@@ -16,6 +16,8 @@ import net.mappleproject.votify.gui.PlayerGui;
 import net.mappleproject.votify.gui.RewardEditor;
 import net.mappleproject.votify.gui.RewardTypeSelectGui;
 import net.mappleproject.votify.gui.ServiceRewardEditor;
+import net.mappleproject.votify.util.ChatUI;
+import net.mappleproject.votify.util.ColorUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,17 +43,17 @@ public class GuiListener implements Listener {
                 plugin.getChatPromptManager().startPrompt(player, "&a&lEnter New Vote Service Name &7(e.g. PlanetMinecraft):", (p, input) -> {
                     String serviceName = input.trim().replace(" ", "_");
                     if (serviceName.isEmpty() || serviceName.contains(".")) {
-                        p.sendMessage(ChatColor.RED + "Invalid service name! Cannot contain dots or be empty.");
+                        ChatUI.sendError(p, "Invalid service name! Cannot contain dots or be empty.");
                         return;
                     }
                     if (plugin.getVoteRewardsConfig().contains("rewards." + serviceName)) {
-                        p.sendMessage(ChatColor.RED + "A service with that name already exists!");
+                        ChatUI.sendError(p, "A service with that name already exists!");
                         new RewardEditor(plugin).openInventory(p);
                         return;
                     }
                     plugin.getVoteRewardsConfig().set("rewards." + serviceName, new ArrayList<String>());
                     plugin.saveVoteRewardsConfig();
-                    p.sendMessage(ChatColor.GREEN + "Service '" + serviceName + "' created! Opening editor...");
+                    ChatUI.sendSuccess(p, "Service &e'" + serviceName + "' &fcreated! Opening editor...");
                     new ServiceRewardEditor(plugin, serviceName).openInventory(p);
                 });
                 return;
@@ -84,15 +86,15 @@ public class GuiListener implements Listener {
             if (slot == 49 || (clickedItem.getType() == Material.BARRIER && clickedItem.getItemMeta() != null && clickedItem.getItemMeta().getDisplayName().contains("Delete Service"))) {
                 if (e.isRightClick()) {
                     if (serviceName.equalsIgnoreCase("default")) {
-                        player.sendMessage(ChatColor.RED + "The 'default' service cannot be deleted!");
+                        ChatUI.sendError(player, "The 'default' service cannot be deleted!");
                         return;
                     }
                     plugin.getVoteRewardsConfig().set("rewards." + serviceName, null);
                     plugin.saveVoteRewardsConfig();
-                    player.sendMessage(ChatColor.GREEN + "Service '" + serviceName + "' has been successfully deleted.");
+                    ChatUI.sendSuccess(player, "Service &e'" + serviceName + "' &fhas been successfully deleted.");
                     new RewardEditor(plugin).openInventory(player);
                 } else {
-                    player.sendMessage(ChatColor.YELLOW + "Please &cRight-Click&e on the barrier to confirm deleting service: &f" + serviceName);
+                    ChatUI.sendWarning(player, "Please &cRight-Click &fon the barrier to confirm deleting service: &e" + serviceName);
                 }
                 return;
             }
@@ -111,7 +113,7 @@ public class GuiListener implements Listener {
                         String removed = rewards.remove(slot);
                         plugin.getVoteRewardsConfig().set("rewards." + serviceName, rewards);
                         plugin.saveVoteRewardsConfig();
-                        player.sendMessage(ChatColor.GREEN + "Deleted reward #" + (slot + 1) + " (" + removed + ")");
+                        player.sendMessage(ChatUI.formatSuccess("Deleted reward #" + (slot + 1) + " (&7" + removed + "&f)"));
                         new ServiceRewardEditor(plugin, serviceName).openInventory(player);
                     }
                 }
@@ -140,7 +142,7 @@ public class GuiListener implements Listener {
                     list.add("command: " + cmd);
                     plugin.getVoteRewardsConfig().set("rewards." + serviceName, list);
                     plugin.saveVoteRewardsConfig();
-                    p.sendMessage(ChatColor.GREEN + "Added command reward: " + cmd);
+                    ChatUI.sendSuccess(p, "Added command reward: &e" + cmd);
                     new ServiceRewardEditor(plugin, serviceName).openInventory(p);
                 });
                 return;
@@ -153,7 +155,7 @@ public class GuiListener implements Listener {
                     list.add("message: " + input);
                     plugin.getVoteRewardsConfig().set("rewards." + serviceName, list);
                     plugin.saveVoteRewardsConfig();
-                    p.sendMessage(ChatColor.GREEN + "Added message reward: " + input);
+                    ChatUI.sendSuccess(p, "Added message reward: &e" + input);
                     new ServiceRewardEditor(plugin, serviceName).openInventory(p);
                 });
                 return;
@@ -164,7 +166,7 @@ public class GuiListener implements Listener {
                 if (e.isLeftClick()) {
                     ItemStack hand = player.getInventory().getItemInMainHand();
                     if (hand == null || hand.getType() == Material.AIR) {
-                        player.sendMessage(ChatColor.RED + "You are not holding any item in your main hand!");
+                        ChatUI.sendError(player, "You are not holding any item in your main hand!");
                         return;
                     }
                     String itemString = RewardTypeSelectGui.serializeItem(hand);
@@ -172,7 +174,7 @@ public class GuiListener implements Listener {
                     list.add(itemString);
                     plugin.getVoteRewardsConfig().set("rewards." + serviceName, list);
                     plugin.saveVoteRewardsConfig();
-                    player.sendMessage(ChatColor.GREEN + "Added item reward: " + itemString);
+                    ChatUI.sendSuccess(player, "Added item reward: &e" + itemString);
                     new ServiceRewardEditor(plugin, serviceName).openInventory(player);
                 } else if (e.isRightClick()) {
                     plugin.getChatPromptManager().startPrompt(player, "&6&lEnter Item Reward String &7(e.g. DIAMOND 5 name:&bLucky_Diamond):", (p, input) -> {
@@ -181,7 +183,7 @@ public class GuiListener implements Listener {
                         list.add(itemString);
                         plugin.getVoteRewardsConfig().set("rewards." + serviceName, list);
                         plugin.saveVoteRewardsConfig();
-                        p.sendMessage(ChatColor.GREEN + "Added item reward: " + itemString);
+                        ChatUI.sendSuccess(p, "Added item reward: &e" + itemString);
                         new ServiceRewardEditor(plugin, serviceName).openInventory(p);
                     });
                 }
@@ -222,17 +224,21 @@ public class GuiListener implements Listener {
                             player.closeInventory();
                             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
 
+                            ChatUI.sendHeader(player, "VOTIFY", "VOTE LINK");
                             net.md_5.bungee.api.chat.TextComponent msg = new net.md_5.bungee.api.chat.TextComponent(
-                                    net.mappleproject.votify.util.ColorUtil.colorize("&bVote link for " + siteName + "&7: "));
+                                    net.md_5.bungee.api.chat.TextComponent.fromLegacyText(
+                                            ColorUtil.colorize("  " + ChatUI.CHEVRON_HEX + "» &7Site: &f" + siteName + " ")));
                             net.md_5.bungee.api.chat.TextComponent linkBtn = new net.md_5.bungee.api.chat.TextComponent(
-                                    net.mappleproject.votify.util.ColorUtil.colorize("&a&l[CLICK TO OPEN LINK]"));
+                                    net.md_5.bungee.api.chat.TextComponent.fromLegacyText(
+                                            ColorUtil.colorize("&#2ed573&l[CLICK TO OPEN LINK]")));
                             linkBtn.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(
                                     net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL, url));
                             linkBtn.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(
                                     net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT,
-                                    new net.md_5.bungee.api.chat.ComponentBuilder(net.mappleproject.votify.util.ColorUtil.colorize("&bClick to open:\n&f" + url)).create()));
+                                    new net.md_5.bungee.api.chat.ComponentBuilder(ColorUtil.colorize("&#ffa502» &bClick to open:\n&f" + url)).create()));
                             msg.addExtra(linkBtn);
                             player.spigot().sendMessage(msg);
+                            ChatUI.sendFooter(player);
                             return;
                         }
                     }
@@ -246,11 +252,10 @@ public class GuiListener implements Listener {
                     boolean success = plugin.getVoteDataHandler().claimReward(player.getUniqueId());
                     if (success) {
                         player.closeInventory();
-                        player.sendMessage(ChatColor.GREEN + "Reward claimed successfully!");
+                        ChatUI.sendSuccess(player, "Reward claimed successfully!");
                     } else {
                         player.closeInventory();
-                        player.sendMessage(ChatColor.RED + "Failed to claim reward! Your inventory might be full.");
-                        player.sendMessage(ChatColor.RED + "Please clear some space and try again.");
+                        ChatUI.sendError(player, "Failed to claim reward! Your inventory might be full. Please clear some space and try again.");
                     }
                 }
             }

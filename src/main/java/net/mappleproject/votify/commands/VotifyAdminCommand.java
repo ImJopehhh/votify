@@ -1,7 +1,6 @@
 package net.mappleproject.votify.commands;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -11,7 +10,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import net.mappleproject.votify.Votify;
 import net.mappleproject.votify.gui.RewardEditor;
-import net.mappleproject.votify.util.ColorUtil;
+import net.mappleproject.votify.util.ChatUI;
 
 import java.util.*;
 
@@ -40,19 +39,19 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
         switch (subCommand) {
             case "testvote":
                 if (args.length < 3) {
-                    sender.sendMessage(ColorUtil.colorize("&cUsage: /votifyadmin testvote <player> <servicename>"));
+                    ChatUI.sendError(sender, "Usage: /votifyadmin testvote <player> <servicename>");
                     return true;
                 }
                 String playerName = args[1];
                 String serviceName = args[2];
                 OfflinePlayer target = Bukkit.getOfflinePlayer(playerName);
                 plugin.getVoteListener().processVote(target, serviceName, playerName);
-                sender.sendMessage(ColorUtil.colorize("&aSimulated vote for &e" + playerName + " &afrom &e" + serviceName));
+                ChatUI.sendSuccess(sender, "Simulated vote for &e" + playerName + " &ffrom &e" + serviceName + "&f.");
                 break;
 
             case "topvoter":
                 if (args.length < 2) {
-                    sender.sendMessage(ColorUtil.colorize("&cUsage: /votifyadmin topvoter <leaderboard|givereward|rewards>"));
+                    ChatUI.sendError(sender, "Usage: /votifyadmin topvoter <leaderboard|givereward|rewards>");
                     return true;
                 }
                 handleTopVoterCommand(sender, args[1].toLowerCase());
@@ -60,37 +59,37 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
 
             case "party":
                 if (args.length < 2) {
-                    sender.sendMessage(ColorUtil.colorize("&cUsage: /votifyadmin party <force|add|reset> [amount]"));
+                    ChatUI.sendError(sender, "Usage: /votifyadmin party <force|add|reset> [amount]");
                     return true;
                 }
                 String action = args[1].toLowerCase();
                 if (action.equals("force")) {
                     plugin.getVoteDataHandler().triggerVoteParty();
-                    sender.sendMessage(ColorUtil.colorize("&aForced Vote Party triggered successfully!"));
+                    ChatUI.sendSuccess(sender, "Forced Vote Party triggered successfully!");
                 } else if (action.equals("add")) {
                     if (args.length < 3) {
-                        sender.sendMessage(ColorUtil.colorize("&cUsage: /votifyadmin party add <amount>"));
+                        ChatUI.sendError(sender, "Usage: /votifyadmin party add <amount>");
                         return true;
                     }
                     try {
                         int amount = Integer.parseInt(args[2]);
                         plugin.getVoteDataHandler().addVotePartyVotes(amount);
-                        sender.sendMessage(ColorUtil.colorize("&aAdded &e" + amount + " &avotes to Vote Party progress. Current: &e" + 
-                                plugin.getVoteDataHandler().getVotePartyCurrent() + "/" + plugin.getVoteDataHandler().getVotePartyRequired()));
+                        ChatUI.sendSuccess(sender, "Added &e" + amount + " &fvotes to Vote Party progress. Current: &#00c6ff" +
+                                plugin.getVoteDataHandler().getVotePartyCurrent() + "/" + plugin.getVoteDataHandler().getVotePartyRequired());
                     } catch (NumberFormatException e) {
-                        sender.sendMessage(ColorUtil.colorize("&cAmount must be an integer number!"));
+                        ChatUI.sendError(sender, "Amount must be an integer number!");
                     }
                 } else if (action.equals("reset")) {
                     plugin.getVoteDataHandler().resetVoteParty();
-                    sender.sendMessage(ColorUtil.colorize("&aVote Party progress has been reset to 0."));
+                    ChatUI.sendSuccess(sender, "Vote Party progress has been reset to 0.");
                 } else {
-                    sender.sendMessage(ColorUtil.colorize("&cUnknown action. Use: /votifyadmin party <force|add|reset>"));
+                    ChatUI.sendError(sender, "Unknown action. Use: /votifyadmin party <force|add|reset>");
                 }
                 break;
 
             case "setvotes":
                 if (args.length < 3) {
-                    sender.sendMessage(ColorUtil.colorize("&cUsage: /votifyadmin setvotes <player> <amount> [monthly|weekly|total]"));
+                    ChatUI.sendError(sender, "Usage: /votifyadmin setvotes <player> <amount> [monthly|weekly|total]");
                     return true;
                 }
                 String targetName = args[1];
@@ -98,27 +97,27 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
                 try {
                     amount = Integer.parseInt(args[2]);
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(ColorUtil.colorize("&cAmount must be a valid integer!"));
+                    ChatUI.sendError(sender, "Amount must be a valid integer!");
                     return true;
                 }
                 String stat = (args.length >= 4) ? args[3].toLowerCase() : "total";
                 if (!stat.equals("monthly") && !stat.equals("weekly") && !stat.equals("total")) {
-                    sender.sendMessage(ColorUtil.colorize("&cStat must be: monthly, weekly, or total"));
+                    ChatUI.sendError(sender, "Stat must be: monthly, weekly, or total");
                     return true;
                 }
                 OfflinePlayer targetPlayer = Bukkit.getOfflinePlayer(targetName);
                 plugin.getVoteDataHandler().setPlayerVotes(targetPlayer.getUniqueId(), stat, amount);
-                sender.sendMessage(ColorUtil.colorize("&aSet &e" + stat + " &avotes of &e" + targetName + " &ato &e" + amount + "&a."));
+                ChatUI.sendSuccess(sender, "Set &e" + stat + " &fvotes of &e" + targetName + " &fto &e" + amount + "&f.");
                 break;
 
             case "resetplayer":
                 if (args.length < 2) {
-                    sender.sendMessage(ColorUtil.colorize("&cUsage: /votifyadmin resetplayer <player>"));
+                    ChatUI.sendError(sender, "Usage: /votifyadmin resetplayer <player>");
                     return true;
                 }
                 OfflinePlayer pToReset = Bukkit.getOfflinePlayer(args[1]);
                 plugin.getVoteDataHandler().resetPlayerData(pToReset.getUniqueId());
-                sender.sendMessage(ColorUtil.colorize("&aSuccessfully reset all voting stats for player: &e" + args[1]));
+                ChatUI.sendSuccess(sender, "Successfully reset all voting stats for player: &e" + args[1]);
                 break;
 
             case "reload":
@@ -133,7 +132,7 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
             case "rewardsettings":
             case "editor":
                 if (!(sender instanceof Player)) {
-                    sender.sendMessage(ChatColor.RED + "This command can only be executed by a player.");
+                    ChatUI.sendError(sender, "This command can only be executed by a player.");
                     return true;
                 }
                 new RewardEditor(plugin).openInventory((Player) sender);
@@ -141,7 +140,7 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
 
             case "webhook":
                 if (args.length < 2 || !args[1].equalsIgnoreCase("test")) {
-                    sender.sendMessage(ChatColor.RED + "Usage: /votifyadmin webhook test");
+                    ChatUI.sendError(sender, "Usage: /votifyadmin webhook test");
                     return true;
                 }
                 plugin.getWebhookManager().sendTestWebhook(sender);
@@ -167,69 +166,68 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
                 showRewards(sender);
                 break;
             default:
-                sender.sendMessage(ColorUtil.colorize("&cUnknown argument. Use: leaderboard, givereward, rewards"));
+                ChatUI.sendError(sender, "Unknown argument. Use: leaderboard, givereward, rewards");
         }
     }
 
     private void showLeaderboard(CommandSender sender) {
-        sender.sendMessage(ColorUtil.colorize("&6=== Monthly Top Voters ==="));
+        ChatUI.sendHeader(sender, "VOTIFY", "MONTHLY TOP VOTERS");
         List<Map.Entry<UUID, Integer>> topVoters = plugin.getVoteDataHandler().getTopVoters();
-        
-        if (topVoters.isEmpty()) {
-            sender.sendMessage(ColorUtil.colorize("&7No votes recorded this month."));
-            return;
-        }
 
-        for (int i = 0; i < Math.min(topVoters.size(), 10); i++) {
-            Map.Entry<UUID, Integer> entry = topVoters.get(i);
-            OfflinePlayer p = Bukkit.getOfflinePlayer(entry.getKey());
-            String name = p.getName() != null ? p.getName() : "Unknown";
-            sender.sendMessage(ColorUtil.colorize("&e#" + (i + 1) + " &f" + name + " &7- &b" + entry.getValue() + " votes"));
+        if (topVoters.isEmpty()) {
+            ChatUI.sendLine(sender, "&7No votes recorded this month.");
+        } else {
+            for (int i = 0; i < Math.min(topVoters.size(), 10); i++) {
+                Map.Entry<UUID, Integer> entry = topVoters.get(i);
+                OfflinePlayer p = Bukkit.getOfflinePlayer(entry.getKey());
+                String name = p.getName() != null ? p.getName() : "Unknown";
+                ChatUI.sendItem(sender, "#" + (i + 1) + " " + name, "&#00c6ff&l" + entry.getValue() + " &7votes");
+            }
         }
+        ChatUI.sendFooter(sender);
     }
 
     private void giveTopVoterRewards(CommandSender sender) {
-        sender.sendMessage(ColorUtil.colorize("&eMaking top voter rewards available for manual claim..."));
-        sender.sendMessage(ColorUtil.colorize("&cThis should normally happen automatically at the end of the month."));
-        
+        ChatUI.sendWarning(sender, "Making top voter rewards available for manual claim (normally automated at month end).");
+
         List<Map.Entry<UUID, Integer>> topVoters = plugin.getVoteDataHandler().getTopVoters();
         if (topVoters.isEmpty()) {
-            sender.sendMessage(ColorUtil.colorize("&cNo top voters found to reward."));
+            ChatUI.sendError(sender, "No top voters found to reward.");
             return;
         }
 
         int count = plugin.getVoteDataHandler().distributeTopVoterRewards(topVoters);
-        sender.sendMessage(ColorUtil.colorize("&aRewards are now available for claim by " + count + " players."));
+        ChatUI.sendSuccess(sender, "Rewards are now available for claim by &#00c6ff" + count + " &fplayers.");
     }
 
     private void showRewards(CommandSender sender) {
-        sender.sendMessage(ColorUtil.colorize("&6=== Configured Top Voter Rewards ==="));
+        ChatUI.sendHeader(sender, "VOTIFY", "TOP VOTER REWARDS");
         ConfigurationSection topRewards = plugin.getVoteRewardsConfig().getConfigurationSection("topvoterrewards");
-        if (topRewards == null) {
-            sender.sendMessage(ColorUtil.colorize("&cNo rewards configured."));
-            return;
-        }
-
-        for (String key : topRewards.getKeys(false)) {
-            List<String> rewards = topRewards.getStringList(key);
-            sender.sendMessage(ColorUtil.colorize("&eRank(s) [" + key + "]:"));
-            for (String reward : rewards) {
-                sender.sendMessage(ColorUtil.colorize("&7 - " + reward));
+        if (topRewards == null || topRewards.getKeys(false).isEmpty()) {
+            ChatUI.sendLine(sender, "&cNo rewards configured.");
+        } else {
+            for (String key : topRewards.getKeys(false)) {
+                List<String> rewards = topRewards.getStringList(key);
+                ChatUI.sendItem(sender, "Rank(s) [" + key + "]", rewards.size() + " reward(s)");
+                for (String reward : rewards) {
+                    ChatUI.sendLine(sender, "  &7- &f" + reward);
+                }
             }
         }
+        ChatUI.sendFooter(sender);
     }
 
     private void sendHelpMessage(CommandSender sender) {
-        String prefix = plugin.getConfig().getString("messages.prefix");
-        sender.sendMessage(ColorUtil.colorize(prefix + "&bVotify Admin Commands:"));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin testvote <player> <servicename> &7- Simulate a vote."));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin party <force|add|reset> &7- Manage vote party event."));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin setvotes <player> <amount> [type] &7- Set player votes."));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin resetplayer <player> &7- Reset player votes."));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin topvoter <leaderboard|givereward|rewards> &7- Manage top voters."));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin editor &7- Open in-game reward editor GUI."));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin webhook test &7- Send a test Discord webhook."));
-        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin reload &7- Reload configuration."));
+        ChatUI.sendHeader(sender, "VOTIFY", "ADMIN PANEL");
+        ChatUI.sendCommand(sender, "/votifyadmin testvote <player> <service>", "Simulate a vote.");
+        ChatUI.sendCommand(sender, "/votifyadmin party <force|add|reset>", "Manage vote party event.");
+        ChatUI.sendCommand(sender, "/votifyadmin setvotes <player> <amount> [type]", "Set player votes.");
+        ChatUI.sendCommand(sender, "/votifyadmin resetplayer <player>", "Reset player votes.");
+        ChatUI.sendCommand(sender, "/votifyadmin topvoter <leaderboard|givereward|rewards>", "Manage top voters.");
+        ChatUI.sendCommand(sender, "/votifyadmin editor", "Open in-game reward editor GUI.");
+        ChatUI.sendCommand(sender, "/votifyadmin webhook test", "Send a test Discord webhook.");
+        ChatUI.sendCommand(sender, "/votifyadmin reload", "Reload configuration.");
+        ChatUI.sendFooter(sender);
     }
 
     @Override

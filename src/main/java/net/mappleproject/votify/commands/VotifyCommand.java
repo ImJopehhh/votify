@@ -4,7 +4,8 @@ import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.ComponentBuilder;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.ChatColor;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -13,11 +14,14 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import net.mappleproject.votify.Votify;
 import net.mappleproject.votify.gui.PlayerGui;
+import net.mappleproject.votify.util.ChatUI;
 import net.mappleproject.votify.util.ColorUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 public class VotifyCommand implements CommandExecutor, TabCompleter {
 
@@ -33,23 +37,23 @@ public class VotifyCommand implements CommandExecutor, TabCompleter {
             if (sender instanceof Player) {
                 new PlayerGui(plugin, (Player) sender, PlayerGui.GuiType.MAIN).open();
             } else {
-                sender.sendMessage(ChatColor.RED + "This command can only be used by players.");
+                ChatUI.sendError(sender, "This command can only be used by players.");
             }
             return true;
         }
 
         String subCommand = args[0].toLowerCase();
-        
+
         if (subCommand.equals("help")) {
-             sendHelpMessage(sender);
-             return true;
+            sendHelpMessage(sender);
+            return true;
         } else if (subCommand.equals("sites") || subCommand.equals("links")) {
             if (sender instanceof Player) {
                 Player player = (Player) sender;
                 new PlayerGui(plugin, player, PlayerGui.GuiType.SITES).open();
                 sendSitesInChat(player);
             } else {
-                sender.sendMessage(ChatColor.RED + "This command can only be used by players.");
+                ChatUI.sendError(sender, "This command can only be used by players.");
             }
             return true;
         } else if (subCommand.equals("leaderboard") || subCommand.equals("topvoter") || subCommand.equals("top")) {
@@ -58,7 +62,7 @@ public class VotifyCommand implements CommandExecutor, TabCompleter {
                 new PlayerGui(plugin, player, PlayerGui.GuiType.LEADERBOARD).open();
                 sendLeaderboardInChat(player);
             } else {
-                sender.sendMessage(ChatColor.RED + "This command can only be used by players.");
+                ChatUI.sendError(sender, "This command can only be used by players.");
             }
             return true;
         } else if (subCommand.equals("info") || subCommand.equals("stats") || subCommand.equals("stat") || subCommand.equals("me")) {
@@ -67,14 +71,14 @@ public class VotifyCommand implements CommandExecutor, TabCompleter {
                 new PlayerGui(plugin, player, PlayerGui.GuiType.STATS).open();
                 sendPlayerStatsInChat(player);
             } else {
-                sender.sendMessage(ChatColor.RED + "This command can only be used by players.");
+                ChatUI.sendError(sender, "This command can only be used by players.");
             }
             return true;
         } else if (subCommand.equals("claim")) {
             if (sender instanceof Player) {
                 new PlayerGui(plugin, (Player) sender, PlayerGui.GuiType.CLAIM).open();
             } else {
-                sender.sendMessage(ChatColor.RED + "This command can only be used by players.");
+                ChatUI.sendError(sender, "This command can only be used by players.");
             }
             return true;
         }
@@ -89,21 +93,20 @@ public class VotifyCommand implements CommandExecutor, TabCompleter {
     }
 
     public void sendLeaderboardInChat(Player player) {
-        List<java.util.Map.Entry<java.util.UUID, Integer>> topVoters = plugin.getVoteDataHandler().getTopVoters();
-        player.sendMessage(ColorUtil.colorize("&8&m----------------------------------------"));
-        player.sendMessage(ColorUtil.colorize("&6&l★ Top Voters (Monthly Leaderboard) ★"));
+        List<Map.Entry<UUID, Integer>> topVoters = plugin.getVoteDataHandler().getTopVoters();
+        ChatUI.sendHeader(player, "VOTIFY", "MONTHLY LEADERBOARD");
         if (topVoters == null || topVoters.isEmpty()) {
-            player.sendMessage(ColorUtil.colorize("&7No votes registered yet this month."));
+            ChatUI.sendLine(player, "&7No votes registered yet this month.");
         } else {
             int max = Math.min(topVoters.size(), 5);
             for (int i = 0; i < max; i++) {
-                java.util.Map.Entry<java.util.UUID, Integer> entry = topVoters.get(i);
-                org.bukkit.OfflinePlayer op = org.bukkit.Bukkit.getOfflinePlayer(entry.getKey());
+                Map.Entry<UUID, Integer> entry = topVoters.get(i);
+                OfflinePlayer op = Bukkit.getOfflinePlayer(entry.getKey());
                 String name = op.getName() != null ? op.getName() : "Unknown";
-                player.sendMessage(ColorUtil.colorize("&e#" + (i + 1) + " &b" + name + " &7- &f" + entry.getValue() + " votes"));
+                ChatUI.sendItem(player, "#" + (i + 1) + " " + name, "&#00c6ff&l" + entry.getValue() + " &7votes");
             }
         }
-        player.sendMessage(ColorUtil.colorize("&8&m----------------------------------------"));
+        ChatUI.sendFooter(player);
     }
 
     public void sendPlayerStatsInChat(Player player) {
@@ -111,51 +114,53 @@ public class VotifyCommand implements CommandExecutor, TabCompleter {
         int monthly = plugin.getVoteDataHandler().getPlayerStat(player.getUniqueId(), "monthly");
         int streak = plugin.getVoteDataHandler().getPlayerStat(player.getUniqueId(), "streak");
 
-        player.sendMessage(ColorUtil.colorize("&8&m----------------------------------------"));
-        player.sendMessage(ColorUtil.colorize("&b&lYour Vote Statistics &8(&f" + player.getName() + "&8)"));
-        player.sendMessage(ColorUtil.colorize("&7Total Votes: &e" + total));
-        player.sendMessage(ColorUtil.colorize("&7Monthly Votes: &a" + monthly));
-        player.sendMessage(ColorUtil.colorize("&7Current Streak: &d" + streak + " days"));
-        player.sendMessage(ColorUtil.colorize("&8&m----------------------------------------"));
+        ChatUI.sendHeader(player, "VOTIFY", "YOUR STATISTICS");
+        ChatUI.sendItem(player, "Player", "&f" + player.getName());
+        ChatUI.sendItem(player, "Total Votes", "&#00c6ff&l" + total);
+        ChatUI.sendItem(player, "Monthly Votes", "&#2ed573&l" + monthly);
+        ChatUI.sendItem(player, "Current Streak", "&#ffa502&l" + streak + " days");
+        ChatUI.sendFooter(player);
     }
 
     public void sendSitesInChat(Player player) {
         ConfigurationSection sitesSec = plugin.getConfig().getConfigurationSection("vote-sites");
         if (sitesSec == null || sitesSec.getKeys(false).isEmpty()) {
-            player.sendMessage(ColorUtil.colorize("&cNo vote sites configured yet."));
+            ChatUI.sendError(player, "No vote sites configured yet.");
             return;
         }
 
-        player.sendMessage(ColorUtil.colorize("&8&m----------------------------------------"));
-        player.sendMessage(ColorUtil.colorize("&b&lVote Sites &7(Click to open link in browser):"));
+        ChatUI.sendHeader(player, "VOTIFY", "VOTE SITES");
+        ChatUI.sendLine(player, "&7Click a site below to open the voting link:");
 
         int num = 1;
         for (String key : sitesSec.getKeys(false)) {
             String name = sitesSec.getString(key + ".name", key);
             String url = sitesSec.getString(key + ".url", "");
 
-            TextComponent message = new TextComponent(ColorUtil.colorize("&e" + num + ". " + name + " "));
-            
-            TextComponent linkBtn = new TextComponent(ColorUtil.colorize("&a&l[CLICK TO VOTE]"));
+            TextComponent message = new TextComponent(TextComponent.fromLegacyText(
+                    ChatUI.formatSiteEntryPrefix(num, name)));
+
+            TextComponent linkBtn = new TextComponent(TextComponent.fromLegacyText(
+                    ColorUtil.colorize("&#2ed573&l[CLICK TO VOTE]")));
             linkBtn.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url));
-            linkBtn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, 
-                    new ComponentBuilder(ColorUtil.colorize("&bClick to open:\n&f" + url)).create()));
+            linkBtn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                    new ComponentBuilder(ColorUtil.colorize("&#ffa502» &bClick to open:\n&f" + url)).create()));
 
             message.addExtra(linkBtn);
             player.spigot().sendMessage(message);
             num++;
         }
-        player.sendMessage(ColorUtil.colorize("&8&m----------------------------------------"));
+        ChatUI.sendFooter(player);
     }
 
     private void sendHelpMessage(CommandSender sender) {
-        String prefix = plugin.getConfig().getString("messages.prefix");
-        sender.sendMessage(ColorUtil.colorize(prefix + "&bVotify Commands:"));
-        sender.sendMessage(ColorUtil.colorize("&e/votify &7- Open the Vote Menu."));
-        sender.sendMessage(ColorUtil.colorize("&e/votify sites &7- View voting websites & links."));
-        sender.sendMessage(ColorUtil.colorize("&e/votify top &7- View Top Voter Leaderboard."));
-        sender.sendMessage(ColorUtil.colorize("&e/votify stats &7- View your vote statistics."));
-        sender.sendMessage(ColorUtil.colorize("&e/votify claim &7- Claim Top Voter Rewards."));
+        ChatUI.sendHeader(sender, "VOTIFY", "COMMAND GUIDE");
+        ChatUI.sendCommand(sender, "/votify", "Open the interactive Vote Menu.");
+        ChatUI.sendCommand(sender, "/votify sites", "View voting websites & links.");
+        ChatUI.sendCommand(sender, "/votify top", "View Top Voter Leaderboard.");
+        ChatUI.sendCommand(sender, "/votify stats", "View your vote statistics.");
+        ChatUI.sendCommand(sender, "/votify claim", "Claim Top Voter Rewards.");
+        ChatUI.sendFooter(sender);
     }
 
     @Override

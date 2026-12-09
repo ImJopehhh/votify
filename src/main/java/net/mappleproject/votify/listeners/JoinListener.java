@@ -1,13 +1,12 @@
 package net.mappleproject.votify.listeners;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import net.mappleproject.votify.Votify;
-import net.mappleproject.votify.util.ColorUtil;
+import net.mappleproject.votify.util.ChatUI;
 
 public class JoinListener implements Listener {
 
@@ -30,14 +29,15 @@ public class JoinListener implements Listener {
             if (event.getPlayer().isOnline()) {
                 // Process pending vote rewards
                 plugin.getVoteListener().processPendingRewards(event.getPlayer());
-                
+
                 // Check for unclaimed top voter rewards
                 int rank = plugin.getVoteDataHandler().getUnclaimedRewardRank(event.getPlayer().getUniqueId());
                 if (rank != -1) {
-                    String prefix = plugin.getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
-                    event.getPlayer().sendMessage(ColorUtil.colorize(prefix + "&aYou have an unclaimed Top Voter reward!"));
-                    event.getPlayer().sendMessage(ColorUtil.colorize(prefix + "&eYou were ranked #" + rank + " last month."));
-                    event.getPlayer().sendMessage(ColorUtil.colorize(prefix + "&bType &n/votify claim&b to claim it now!"));
+                    ChatUI.sendHeader(event.getPlayer(), "VOTIFY", "TOP VOTER REWARD");
+                    ChatUI.sendItem(event.getPlayer(), "Status", "&#2ed573&lUnclaimed Reward Available");
+                    ChatUI.sendItem(event.getPlayer(), "Last Month Rank", "&#ffa502&l#" + rank);
+                    ChatUI.sendItem(event.getPlayer(), "Claim Command", "&b/votify claim");
+                    ChatUI.sendFooter(event.getPlayer());
                 }
             }
         }, delay * 20L); // Convert seconds to ticks

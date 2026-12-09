@@ -15,6 +15,7 @@ import net.mappleproject.votify.util.DiscordWebhookManager;
 import net.mappleproject.votify.database.DataMigrator;
 import net.mappleproject.votify.database.DatabaseManager;
 import net.mappleproject.votify.util.ChatPromptManager;
+import net.mappleproject.votify.util.ChatUI;
 import net.mappleproject.votify.util.ColorUtil;
 import net.mappleproject.votify.util.VotePartyBossBar;
 
@@ -176,7 +177,7 @@ public final class Votify extends JavaPlugin {
     public String getMessage(String key) {
         String raw = getConfig().getString("messages." + key, "");
         if (raw == null || raw.isEmpty()) return "";
-        String prefix = getConfig().getString("messages.prefix", "&8[&bVotify&8] &r");
+        String prefix = getConfig().getString("messages.prefix", ChatUI.BRAND_PREFIX);
         return ColorUtil.colorize(raw.replace("%prefix%", prefix));
     }
 
