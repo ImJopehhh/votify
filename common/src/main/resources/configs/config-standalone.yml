@@ -1,0 +1,185 @@
+# ==============================================================================
+#                                GENERAL SETTINGS
+# Basic server identification, debug logging, and join-time reward delay.
+# - server-name : Shown in Discord webhooks and messages.
+# - login-delay : Seconds to wait after a player joins before giving offline
+#                 pending vote rewards (helps prevent login-lag item loss).
+# ==============================================================================
+server-name: "My Awesome Server"
+debug: false
+login-delay: 5
+
+# ==============================================================================
+#                                    STORAGE
+# Controls how Votify persists player vote counts, streaks, queues, and history.
+# - type:
+#     "SQLITE" -> Fast local indexed database (plugins/Votify/votify.db) with WAL.
+#                 Recommended for standalone servers.
+#     "MYSQL"  -> Shared network database (recommended when sharing across proxies).
+#     "YAML"   -> Legacy flatfile storage (votedata.yml).
+# - pool-size:
+#     "auto"   -> Scales automatically to CPU cores (2-4 connections on 1-2 core
+#                 VPS, up to 8 on larger hosts).
+# ==============================================================================
+storage:
+  type: "SQLITE"
+  auto-download-drivers: true
+  mysql:
+    host: "127.0.0.1"
+    port: 3306
+    database: "votify"
+    username: "votify"
+    password: "CHANGE_ME"
+    use-ssl: false
+    pool-size: "auto"
+
+# ==============================================================================
+#                             BUILT-IN VOTIFIER LISTENER
+# Receives votes directly from voting websites without requiring NuVotifier.
+# - Priority Rule: If external Votifier or NuVotifier is installed, Votify
+#   automatically disables this built-in socket and listens to external events
+#   instead to avoid port conflicts.
+# - disable-v1: Keep false to support both Votifier v2 (HMAC) and v1 (RSA).
+#   Set true if all your vote sites support Votifier v2 for stricter security.
+# - max-connections: "auto" sets 16 parallel sockets on 1-2 core servers and 32
+#   on 3+ core servers.
+# - tokens.default: Auto-generated securely on first boot if left "".
+# ==============================================================================
+votifier:
+  built-in:
+    enabled: true
+    host: "0.0.0.0"
+    port: 8192
+    disable-v1: false
+    max-connections: "auto"
+    rate-limit-per-minute: 30
+    max-timestamp-skew-seconds: 300
+    tokens:
+      default: ""
+
+# ==============================================================================
+#                                 PROXY BRIDGE
+# Standalone servers receive votes directly, so proxy-bridge stays disabled here.
+# ==============================================================================
+proxy-bridge:
+  enabled: false
+  role: "STANDALONE"
+  shared-secret: ""
+  max-clock-skew-seconds: 30
+
+# ==============================================================================
+#                                  VOTE PARTY
+# Celebrates and rewards all online players when the vote counter reaches goal.
+# - scope:
+#     "LOCAL"  -> Tracked and triggered locally on this server (default).
+#     "GLOBAL" -> Only applies when connected to a Proxy coordinating a network
+#                 wide Vote Party across multiple gameplay servers.
+# ==============================================================================
+voteparty:
+  scope: "LOCAL"
+  bossbar:
+    enabled: true
+    title: "&#d946ef&lVOTE PARTY: &e%current%&7/&6%required% votes &8(&b%percent%%&8)"
+    color: "PURPLE"
+    style: "SOLID"
+
+# ==============================================================================
+#                               CLUSTER SETTINGS
+# Controls which node runs automated monthly and weekly resets.
+# Standalone servers always run their own scheduled resets.
+# ==============================================================================
+cluster:
+  allow-scheduled-resets: true
+
+# ==============================================================================
+#                               DISCORD WEBHOOKS
+# Sends real-time Discord notifications for individual votes and monthly winners.
+# ==============================================================================
+discord:
+  vote-webhook:
+    enabled: false
+    webhook-url: "https://discord.com/api/webhooks/..."
+  top-voter-webhook:
+    enabled: false
+    webhook-url: "https://discord.com/api/webhooks/..."
+  vote-embed:
+    title: "New Vote Received!"
+    description: "**%player%** has just voted on **%service%**! Thank you for supporting the server."
+    color: 5763719
+    footer-text: "Votify System"
+    footer-icon-url: ""
+    thumbnail-url: "https://mc-heads.net/avatar/%player%/128"
+    timestamp: true
+  top-voter-embed:
+    title: "Monthly Top Voters"
+    description: "Here are the top voters for **%month%**! Thank you all for your support."
+    color: 16766720
+    footer-text: "Votify System"
+    footer-icon-url: ""
+    thumbnail-url: ""
+    image-url: ""
+  top-voter-entry-format: "%rank%. **%player%** — %votes% votes"
+
+# ==============================================================================
+#                            CHAT & TITLE MESSAGES
+# Follows the MappleProject ChatUI visual palette and strict colon formatting.
+# ==============================================================================
+messages:
+  prefix: "&#f5af19&lVOTIFY &#ffa502» &r"
+  vote-received: "&#2ed573» &lSUCCESS:&r &fThanks, &e%player%&f, for voting on &e%service%&f!"
+  broadcast: "%prefix%&f%player% &7just voted on &#00c6ff%service% &7and received a reward!"
+  player-not-found: "&#ff4757» &lERROR:&r &fPlayer &e%player% &fnot found."
+  no-permission: "&#ff4757» &lERROR:&r &fYou don't have permission to use this command."
+  reload: "&#2ed573» &lSUCCESS:&r &fConfiguration reloaded successfully."
+  voteparty:
+    progress: "%prefix%&e&lVOTE PARTY &7Another vote has been counted! &8(&e%current_votes%&7/&6%required_votes%&8)"
+    reached:
+      - ""
+      - "&8&m----------------------------------------"
+      - "  &#f5af19&lVOTE PARTY &8• &f&lGOAL REACHED"
+      - "&8&m----------------------------------------"
+      - "  &#ffa502» &7Status: &#2ed573&lActivated"
+      - "  &#ffa502» &7Reward: &fEveryone online receives a reward!"
+      - "&8&m----------------------------------------"
+      - ""
+
+# ==============================================================================
+#                                  VOTE SITES
+# Displayed in /vote and /vote sites (Chest GUI + clickable chat links).
+# ==============================================================================
+vote-sites:
+  planetminecraft:
+    name: "&#38bdf8PlanetMinecraft"
+    material: "DIAMOND"
+    url: "https://www.planetminecraft.com/server/your-server/vote/"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+  topg:
+    name: "&#f59e0bTopG"
+    material: "GOLD_INGOT"
+    url: "https://topg.org/minecraft-servers/server-12345"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+  minecraft-mp:
+    name: "&#10b981Minecraft-MP"
+    material: "EMERALD"
+    url: "https://minecraft-mp.com/server/12345/vote/"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+
+# ==============================================================================
+#                          INTERNAL RESET TRACKING
+# Do not modify manually.
+# ==============================================================================
+data:
+  last-month: -1
+  last-week: -1

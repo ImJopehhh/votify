@@ -111,3 +111,9 @@ buildNumber.properties
 
 # Common working directory
 run/
+
+# Internal design & UI standard docs
+CHAT_OUTPUT_STANDARD.md
+VOTIFY_SYSTEM_DESIGN.md
+UI_AND_SYSTEM_FLOW.md
+

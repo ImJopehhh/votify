@@ -1,0 +1,202 @@
+# ==============================================================================
+#                          PROXY GENERAL SETTINGS (GATEKEEPER)
+# Installed automatically on Velocity (3.4.0+) and BungeeCord (1.21+).
+# In a Proxy + Backend network, the Proxy acts as the single public entry point
+# for incoming votes, global stats, Discord webhooks, and routing to backends.
+# ==============================================================================
+server-name: "My Network"
+debug: false
+login-delay: 2
+
+# ==============================================================================
+#                                    STORAGE
+# Controls where the Proxy stores vote counts, streaks, history, and queues.
+# - "SQLITE" -> Simple local database on the Proxy (good for Proxy-Only setups).
+# - "MYSQL"  -> Strongly recommended when using Backend Bridge servers (Surv1,
+#               Surv2) so every node reads/writes the exact same data & queues.
+# - auto-download-drivers: Velocity and BungeeCord do not bundle JDBC drivers;
+#   when true, Votify downloads SHA-256 verified drivers into plugins/Votify/libs.
+# - pool-size: "auto" keeps pool small on 1-2 core proxies (2-4 connections) so
+#   the proxy EventLoop and memory stay lightweight (< 15 MB overhead).
+# ==============================================================================
+storage:
+  type: "SQLITE"
+  auto-download-drivers: true
+  mysql:
+    host: "127.0.0.1"
+    port: 3306
+    database: "votify"
+    username: "votify"
+    password: "CHANGE_ME"
+    use-ssl: false
+    pool-size: "auto"
+
+# ==============================================================================
+#                             BUILT-IN VOTIFIER LISTENER
+# Receives votes directly on the Proxy without needing Proxy NuVotifier.
+# - Priority Rule: If external Proxy NuVotifier/Votifier is installed, Votify
+#   yields automatically and listens to NuVotifier events instead.
+# - max-connections: "auto" limits parallel sockets to 16 on 1-2 core proxies
+#   (32 on 3+ cores) and caps RSA-2048 concurrency to CPU core count.
+# ==============================================================================
+votifier:
+  built-in:
+    enabled: true
+    host: "0.0.0.0"
+    port: 8192
+    disable-v1: false
+    max-connections: "auto"
+    rate-limit-per-minute: 30
+    max-timestamp-skew-seconds: 300
+    tokens:
+      default: ""
+
+# ==============================================================================
+#                           PROXY BRIDGE & VOTE ROUTING
+# Controls how the Proxy forwards incoming votes to your backend servers
+# (e.g., Surv1, Surv2) over the HMAC-SHA256 signed 'votify:bridge' channel.
+# - shared-secret: Auto-generated 48-char hex secret on first boot. You MUST
+#   copy this exact secret into config.yml on every bridged backend server.
+# - routing.mode:
+#     "CURRENT_SERVER" -> Delivers the vote reward ONLY to the backend server
+#                         where the player is currently playing (prevents dupes).
+#     "ALL_SERVERS"    -> Delivers rewards across every populated gameplay server.
+# - routing.ignored-servers:
+#     Transit/auth hubs (like Lobby or Auth) where rewards should NOT execute.
+#     Note: Servers listed here do NOT need Votify installed at all! If a player
+#     votes while in Lobby or offline, rewards stay in the queue until they join
+#     Surv1 or Surv2.
+# ==============================================================================
+proxy-bridge:
+  enabled: true
+  role: "PROXY"
+  shared-secret: ""
+  max-clock-skew-seconds: 30
+  routing:
+    mode: "CURRENT_SERVER"
+    ignored-servers:
+      - "lobby"
+      - "auth"
+      - "limbo"
+    delay-flush-ticks: 40
+
+# ==============================================================================
+#                           VOTE PARTY (LOCAL vs GLOBAL)
+# Choose how Vote Party counters and celebrations behave across your network:
+# - "LOCAL"  (Recommended for multi-gamemode networks like Survival + Skyblock):
+#     Proxy simply routes each vote to the target backend (Surv1/Surv2). Each
+#     backend tracks its own Vote Party counter, BossBar, and rewards locally,
+#     completely independent from other servers (zero cross-server double-dip).
+# - "GLOBAL" (Recommended for unified networks sharing one goal):
+#     Proxy holds ONE shared Vote Party counter for the whole network. When the
+#     goal is reached, Proxy takes a strict snapshot mapping each online player
+#     to exactly 1 server (with unique partyId) so server-hopping cannot claim
+#     the reward twice.
+# - global-require-gameplay-server:
+#     When scope is GLOBAL and true, players idling in ignored-servers (Lobby)
+#     do not receive Vote Party rewards.
+# ==============================================================================
+voteparty:
+  scope: "LOCAL"
+  global-require-gameplay-server: true
+  bossbar:
+    enabled: true
+    title: "&#d946ef&lVOTE PARTY: &e%current%&7/&6%required% votes &8(&b%percent%%&8)"
+    color: "PURPLE"
+    style: "SOLID"
+
+# ==============================================================================
+#                               CLUSTER SETTINGS
+# Only ONE node in a MySQL cluster should run scheduled monthly/weekly resets.
+# Keep true on the Proxy and false on all Backend servers.
+# ==============================================================================
+cluster:
+  allow-scheduled-resets: true
+
+# ==============================================================================
+#                               DISCORD WEBHOOKS
+# Keep webhooks enabled on the Proxy ONLY so each vote fires once network-wide.
+# ==============================================================================
+discord:
+  vote-webhook:
+    enabled: false
+    webhook-url: "https://discord.com/api/webhooks/..."
+  top-voter-webhook:
+    enabled: false
+    webhook-url: "https://discord.com/api/webhooks/..."
+  vote-embed:
+    title: "New Vote Received!"
+    description: "**%player%** has just voted on **%service%**! Thank you for supporting the server."
+    color: 5763719
+    footer-text: "Votify System"
+    footer-icon-url: ""
+    thumbnail-url: "https://mc-heads.net/avatar/%player%/128"
+    timestamp: true
+  top-voter-embed:
+    title: "Monthly Top Voters"
+    description: "Here are the top voters for **%month%**! Thank you all for your support."
+    color: 16766720
+    footer-text: "Votify System"
+    footer-icon-url: ""
+    thumbnail-url: ""
+    image-url: ""
+  top-voter-entry-format: "%rank%. **%player%** — %votes% votes"
+
+# ==============================================================================
+#                            CHAT & TITLE MESSAGES
+# ==============================================================================
+messages:
+  prefix: "&#f5af19&lVOTIFY &#ffa502» &r"
+  vote-received: "&#2ed573» &lSUCCESS:&r &fThanks, &e%player%&f, for voting on &e%service%&f!"
+  broadcast: "%prefix%&f%player% &7just voted on &#00c6ff%service% &7and received a reward!"
+  player-not-found: "&#ff4757» &lERROR:&r &fPlayer &e%player% &fnot found."
+  no-permission: "&#ff4757» &lERROR:&r &fYou don't have permission to use this command."
+  reload: "&#2ed573» &lSUCCESS:&r &fConfiguration reloaded successfully."
+  voteparty:
+    progress: "%prefix%&e&lVOTE PARTY &7Another vote has been counted! &8(&e%current_votes%&7/&6%required_votes%&8)"
+    reached:
+      - ""
+      - "&8&m----------------------------------------"
+      - "  &#f5af19&lVOTE PARTY &8• &f&lGOAL REACHED"
+      - "&8&m----------------------------------------"
+      - "  &#ffa502» &7Status: &#2ed573&lActivated"
+      - "  &#ffa502» &7Reward: &fEveryone online receives a reward!"
+      - "&8&m----------------------------------------"
+      - ""
+
+# ==============================================================================
+#                                  VOTE SITES
+# Shown in chat when players run /vote sites on the Proxy.
+# ==============================================================================
+vote-sites:
+  planetminecraft:
+    name: "&#38bdf8PlanetMinecraft"
+    material: "DIAMOND"
+    url: "https://www.planetminecraft.com/server/your-server/vote/"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+  topg:
+    name: "&#f59e0bTopG"
+    material: "GOLD_INGOT"
+    url: "https://topg.org/minecraft-servers/server-12345"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+  minecraft-mp:
+    name: "&#10b981Minecraft-MP"
+    material: "EMERALD"
+    url: "https://minecraft-mp.com/server/12345/vote/"
+    description:
+      - "&7Vote every 24 hours"
+      - "&aReward: &f1x Vote Key &7+ &e$500"
+      - ""
+      - "&eClick to get link in chat!"
+
+data:
+  last-month: -1
+  last-week: -1
