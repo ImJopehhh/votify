@@ -139,6 +139,14 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
                 new RewardEditor(plugin).openInventory((Player) sender);
                 break;
 
+            case "webhook":
+                if (args.length < 2 || !args[1].equalsIgnoreCase("test")) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /votifyadmin webhook test");
+                    return true;
+                }
+                plugin.getWebhookManager().sendTestWebhook(sender);
+                break;
+
             default:
                 sendHelpMessage(sender);
                 break;
@@ -220,6 +228,7 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ColorUtil.colorize("&e/votifyadmin resetplayer <player> &7- Reset player votes."));
         sender.sendMessage(ColorUtil.colorize("&e/votifyadmin topvoter <leaderboard|givereward|rewards> &7- Manage top voters."));
         sender.sendMessage(ColorUtil.colorize("&e/votifyadmin editor &7- Open in-game reward editor GUI."));
+        sender.sendMessage(ColorUtil.colorize("&e/votifyadmin webhook test &7- Send a test Discord webhook."));
         sender.sendMessage(ColorUtil.colorize("&e/votifyadmin reload &7- Reload configuration."));
     }
 
@@ -237,6 +246,7 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
             completions.add("editor");
             completions.add("rewardsettings");
             completions.add("reload");
+            completions.add("webhook");
             return completions;
         } else if (args.length == 2) {
             if (args[0].equalsIgnoreCase("party")) {
@@ -253,6 +263,10 @@ public class VotifyAdminCommand implements CommandExecutor, TabCompleter {
                 return completions;
             } else if (args[0].equalsIgnoreCase("testvote") || args[0].equalsIgnoreCase("setvotes") || args[0].equalsIgnoreCase("resetplayer")) {
                 return null; // Return null to use default player list
+            } else if (args[0].equalsIgnoreCase("webhook")) {
+                List<String> completions = new ArrayList<>();
+                completions.add("test");
+                return completions;
             }
         } else if (args.length == 4 && args[0].equalsIgnoreCase("setvotes")) {
             List<String> completions = new ArrayList<>();
