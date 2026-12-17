@@ -177,6 +177,14 @@ vote-sites:
       - "&eClick to get link in chat!"
 
 # ==============================================================================
+#                               UPDATE CHECKER
+# Checks GitHub Releases asynchronously on startup for newer Votify versions.
+# ==============================================================================
+update-checker:
+  enabled: true
+  notify-admins-on-join: true
+
+# ==============================================================================
 #                          INTERNAL RESET TRACKING
 # Do not modify manually.
 # ==============================================================================

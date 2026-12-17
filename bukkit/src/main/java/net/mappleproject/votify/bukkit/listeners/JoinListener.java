@@ -40,6 +40,8 @@ public class JoinListener implements Listener {
                 ChatUI.sendItem(sender, "Claim Command", "&b/votify claim");
                 ChatUI.sendFooter(sender);
             }
+
+            plugin.getCore().getUpdateCheckerService().notifyAdminIfOutdated(sender);
         }, Math.max(1L, delay * 20L));
     }
 

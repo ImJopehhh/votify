@@ -114,6 +114,12 @@ class VoteProcessingServiceTest {
             backendCore.getVoteProcessingService().handleBackendBridgeFrame(validFrame1);
             backendCore.getVoteProcessingService().handleBackendBridgeFrame(validFrame2);
             assertEquals(1, backendPlatform.executedRewards.size());
+
+            // Metrics vote counter increments on processed vote and resets to 0 on consume
+            assertEquals(0, backendCore.getVoteProcessingService().consumeMetricsVoteCount());
+            backendCore.getVoteProcessingService().processVote(uuid, "ImJopeh", "default", true);
+            assertEquals(1, backendCore.getVoteProcessingService().consumeMetricsVoteCount());
+            assertEquals(0, backendCore.getVoteProcessingService().consumeMetricsVoteCount());
         } finally {
             backendCore.disable();
         }
@@ -148,7 +154,7 @@ class VoteProcessingServiceTest {
 
         @Override public EnvironmentType getEnvironmentType() { return env; }
         @Override public String getPlatformLabel() { return "Mock"; }
-        @Override public String getPluginVersion() { return "1.2.0"; }
+        @Override public String getPluginVersion() { return "1.2.1"; }
         @Override public Path getDataDirectory() { return dataDir; }
         @Override public Logger getLogger() { return Logger.getLogger("Mock"); }
         @Override public PlatformScheduler getScheduler() { return immediateScheduler; }

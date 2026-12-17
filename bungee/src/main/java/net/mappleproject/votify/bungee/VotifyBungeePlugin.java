@@ -9,6 +9,7 @@ import net.mappleproject.votify.bungee.platform.BungeePlatformAdapter;
 import net.md_5.bungee.api.plugin.Plugin;
 import org.bstats.bungeecord.Metrics;
 import org.bstats.charts.SimplePie;
+import org.bstats.charts.SingleLineChart;
 
 /**
  * BungeeCord (1.21+) entrypoint for Votify.
@@ -58,6 +59,8 @@ public final class VotifyBungeePlugin extends Plugin {
             metrics.addCustomChart(new SimplePie("votifier_mode", () -> core.getReceiverModeChartLabel()));
             metrics.addCustomChart(new SimplePie("proxy_bridge", () -> core.isBridgeActive() ? "Enabled" : "Disabled"));
             metrics.addCustomChart(new SimplePie("voteparty_scope", () -> core.getConfig().getString("voteparty.scope", "LOCAL").toUpperCase()));
+            metrics.addCustomChart(new SingleLineChart("votes_processed", () -> core.getVoteProcessingService().consumeMetricsVoteCount()));
+            metrics.addCustomChart(new SimplePie("vote_sites_count", () -> core.getVoteSitesCountBucket()));
         } catch (Throwable t) {
             getLogger().warning("Failed to initialize bStats metrics for BungeeCord: " + t.getMessage());
         }

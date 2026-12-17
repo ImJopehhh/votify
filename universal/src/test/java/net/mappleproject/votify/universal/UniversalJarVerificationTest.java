@@ -21,7 +21,7 @@ class UniversalJarVerificationTest {
 
     @Test
     void verifiesUniversalFatJarDescriptorsRelocationsAndExclusions() throws Exception {
-        String jarPathProp = System.getProperty("votify.jar.path", "target/Votify-1.2.0.jar");
+        String jarPathProp = System.getProperty("votify.jar.path", "target/Votify-1.2.1.jar");
         Path jarPath = Path.of(jarPathProp);
         assertTrue(Files.exists(jarPath), "Expected shaded universal JAR at " + jarPath.toAbsolutePath());
 

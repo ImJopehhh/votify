@@ -8,6 +8,7 @@ import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import net.mappleproject.votify.bridge.BridgeConstants;
 import net.mappleproject.votify.velocity.VotifyVelocityPlugin;
+import net.mappleproject.votify.velocity.platform.VelocityPlatformPlayer;
 
 /**
  * Enforces Proxy anti-spoof for 'votify:bridge', flushes queued rewards on server enter,
@@ -50,6 +51,7 @@ public class VelocityListeners {
     @Subscribe
     public void onPostLogin(PostLoginEvent event) {
         plugin.getPlatformAdapter().addPlayerToBossBar(event.getPlayer());
+        plugin.getCore().getUpdateCheckerService().notifyAdminIfOutdated(new VelocityPlatformPlayer(event.getPlayer()));
     }
 
     @Subscribe

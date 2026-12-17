@@ -2,6 +2,7 @@ package net.mappleproject.votify.bungee.listeners;
 
 import net.mappleproject.votify.bridge.BridgeConstants;
 import net.mappleproject.votify.bungee.VotifyBungeePlugin;
+import net.mappleproject.votify.bungee.platform.BungeePlatformPlayer;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.event.PluginMessageEvent;
 import net.md_5.bungee.api.event.ServerConnectedEvent;
@@ -43,5 +44,6 @@ public class BungeeListeners implements Listener {
                 player.getName(),
                 event.getServer().getInfo().getName()
         );
+        plugin.getCore().getUpdateCheckerService().notifyAdminIfOutdated(new BungeePlatformPlayer(player));
     }
 }

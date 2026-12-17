@@ -17,6 +17,7 @@ import net.mappleproject.votify.velocity.listeners.VelocityListeners;
 import net.mappleproject.votify.velocity.listeners.VelocityVotifierHook;
 import net.mappleproject.votify.velocity.platform.VelocityPlatformAdapter;
 import org.bstats.charts.SimplePie;
+import org.bstats.charts.SingleLineChart;
 import org.bstats.velocity.Metrics;
 import org.slf4j.Logger;
 
@@ -25,7 +26,7 @@ import java.nio.file.Path;
 @Plugin(
         id = "votify",
         name = "Votify",
-        version = "1.2.0",
+        version = "1.2.1",
         description = "High-performance multi-platform voter reward plugin.",
         authors = {"ImJopeh"},
         dependencies = {
@@ -99,6 +100,8 @@ public class VotifyVelocityPlugin {
             metrics.addCustomChart(new SimplePie("votifier_mode", () -> core.getReceiverModeChartLabel()));
             metrics.addCustomChart(new SimplePie("proxy_bridge", () -> core.isBridgeActive() ? "Enabled" : "Disabled"));
             metrics.addCustomChart(new SimplePie("voteparty_scope", () -> core.getConfig().getString("voteparty.scope", "LOCAL").toUpperCase()));
+            metrics.addCustomChart(new SingleLineChart("votes_processed", () -> core.getVoteProcessingService().consumeMetricsVoteCount()));
+            metrics.addCustomChart(new SimplePie("vote_sites_count", () -> core.getVoteSitesCountBucket()));
         } catch (Throwable t) {
             logger.warn("Failed to initialize bStats metrics for Velocity: {}", t.getMessage());
         }

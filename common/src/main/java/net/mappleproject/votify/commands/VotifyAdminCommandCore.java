@@ -98,6 +98,7 @@ public class VotifyAdminCommandCore {
                 }
                 showBridgeStatus(sender);
             }
+            case "update" -> core.getUpdateCheckerService().checkForUpdatesForSender(sender);
             default -> sendHelpMessage(sender);
         }
     }
@@ -279,6 +280,7 @@ public class VotifyAdminCommandCore {
         ChatUI.sendCommand(sender, "/votifyadmin webhook test", "Send a test Discord webhook.");
         ChatUI.sendCommand(sender, "/votifyadmin votifier status", "View Votifier listener status.");
         ChatUI.sendCommand(sender, "/votifyadmin bridge status", "View Proxy-Backend bridge status.");
+        ChatUI.sendCommand(sender, "/votifyadmin update", "Check for Votify updates.");
         ChatUI.sendCommand(sender, "/votifyadmin reload", "Reload configuration.");
         ChatUI.sendFooter(sender);
     }
@@ -287,7 +289,7 @@ public class VotifyAdminCommandCore {
         if (args.length == 1) {
             List<String> list = new ArrayList<>(Arrays.asList(
                     "testvote", "party", "setvotes", "resetplayer", "topvoter",
-                    "webhook", "votifier", "bridge", "reload"
+                    "webhook", "votifier", "bridge", "update", "reload"
             ));
             VotifyPlatform.EnvironmentType env = core.getPlatform().getEnvironmentType();
             if (env == VotifyPlatform.EnvironmentType.STANDALONE_BUKKIT || env == VotifyPlatform.EnvironmentType.BRIDGED_BACKEND) {

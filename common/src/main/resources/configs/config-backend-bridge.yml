@@ -163,6 +163,10 @@ vote-sites:
       - ""
       - "&eClick to get link in chat!"
 
+update-checker:
+  enabled: true
+  notify-admins-on-join: true
+
 data:
   last-month: -1
   last-week: -1
