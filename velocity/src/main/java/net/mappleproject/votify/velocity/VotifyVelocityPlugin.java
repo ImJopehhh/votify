@@ -81,6 +81,7 @@ public class VotifyVelocityPlugin {
                 VelocityCommands.createAdminCommand(this));
 
         registerMetrics();
+        core.getUpdateCheckerService().markStartupCompleted();
     }
 
     @Subscribe

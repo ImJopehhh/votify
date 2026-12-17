@@ -182,7 +182,9 @@ vote-sites:
 # ==============================================================================
 update-checker:
   enabled: true
+  check-interval-hours: 6
   notify-admins-on-join: true
+  notify-cooldown-minutes: 60
 
 # ==============================================================================
 #                          INTERNAL RESET TRACKING

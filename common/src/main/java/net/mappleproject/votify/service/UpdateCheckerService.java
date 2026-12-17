@@ -14,28 +14,37 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Asynchronous GitHub Releases update checker for Votify.
+ * Asynchronous GitHub Releases update checker for Votify with TTL caching,
+ * per-admin notification cooldowns, and post-startup log coordination.
  */
 public class UpdateCheckerService {
 
     public static final String GITHUB_LATEST_RELEASE_API =
             "https://api.github.com/repos/ImJopehhh/votify/releases/latest";
+    public static final String ALLOWED_URL_PREFIX =
+            "https://github.com/ImJopehhh/votify/";
     public static final String DEFAULT_RELEASES_URL =
-            "https://github.com/ImJopehhh/votify/releases";
+            "https://github.com/ImJopehhh/votify/releases/latest";
+
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(4);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
 
     private final VotifyCore core;
     private final HttpClient httpClient;
     private final AtomicReference<UpdateCheckResult> cachedResult = new AtomicReference<>();
-    private final ConcurrentHashMap<UUID, String> notifiedAdmins = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Long> lastNotifiedEpochMs = new ConcurrentHashMap<>();
+    private final AtomicBoolean startupCompleted = new AtomicBoolean(false);
+    private final AtomicReference<UpdateCheckResult> pendingStartupLog = new AtomicReference<>();
 
     public UpdateCheckerService(VotifyCore core) {
         this.core = core;
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(REQUEST_TIMEOUT)
+                .connectTimeout(CONNECT_TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
     }
@@ -54,38 +63,42 @@ public class UpdateCheckerService {
     }
 
     /**
-     * Triggers an asynchronous update check if enabled in config.
+     * Marks server startup as completed and flushes any held startup update log.
+     */
+    public void markStartupCompleted() {
+        startupCompleted.set(true);
+        UpdateCheckResult pending = pendingStartupLog.getAndSet(null);
+        if (pending != null) {
+            logStartupResult(pending);
+        }
+    }
+
+    /**
+     * Triggers an asynchronous update check if enabled and cache TTL has expired.
      */
     public void checkForUpdatesAsync(boolean logToConsole) {
         if (!core.getConfig().getBoolean("update-checker.enabled", true)) {
             return;
         }
+        UpdateCheckResult existing = cachedResult.get();
+        if (isCacheFresh(existing, System.currentTimeMillis())) {
+            if (logToConsole) {
+                dispatchStartupLog(existing);
+            }
+            return;
+        }
+
         core.getPlatform().getScheduler().runAsync(() -> {
             UpdateCheckResult result = fetchLatestRelease(core.getPlatform().getPluginVersion());
             cachedResult.set(result);
-            if (!logToConsole) {
-                return;
-            }
-            if (result.errorMessage() != null) {
-                if (core.getConfig().getBoolean("debug", false)) {
-                    core.getPlatform().getLogger().warning("[UpdateChecker] Check skipped: " + result.errorMessage());
-                }
-                return;
-            }
-            if (result.hasUpdate()) {
-                core.getPlatform().getLogger().info("==========================================================");
-                core.getPlatform().getLogger().info("A new Votify update is available: v" + result.latestVersion()
-                        + " (running v" + result.currentVersion() + ")");
-                core.getPlatform().getLogger().info("Download: " + result.releaseUrl());
-                core.getPlatform().getLogger().info("==========================================================");
-            } else {
-                core.getPlatform().getLogger().info("[UpdateChecker] Votify v" + result.currentVersion() + " is up to date.");
+            if (logToConsole) {
+                dispatchStartupLog(result);
             }
         });
     }
 
     /**
-     * Runs an on-demand update check and prints the result to a command sender.
+     * Runs an on-demand update check for a command sender and prints the result.
      */
     public void checkForUpdatesForSender(PlatformCommandSender sender) {
         ChatUI.sendInfo(sender, "Checking for Votify updates...");
@@ -94,16 +107,16 @@ public class UpdateCheckerService {
             cachedResult.set(result);
 
             if (result.errorMessage() != null) {
-                ChatUI.sendError(sender, "Unable to check for updates right now: &7" + result.errorMessage());
+                ChatUI.sendError(sender, "Unable to check for updates right now: &7" + sanitizeDisplayText(result.errorMessage()));
                 return;
             }
 
             ChatUI.sendHeader(sender, "VOTIFY", "UPDATE CHECKER");
-            ChatUI.sendItem(sender, "Current Version", "&f" + result.currentVersion());
-            ChatUI.sendItem(sender, "Latest Version", "&#00c6ff" + result.latestVersion());
+            ChatUI.sendItem(sender, "Current Version", "&f" + sanitizeDisplayText(result.currentVersion()));
+            ChatUI.sendItem(sender, "Latest Version", "&#00c6ff" + sanitizeDisplayText(result.latestVersion()));
             if (result.hasUpdate()) {
                 ChatUI.sendItem(sender, "Status", "&#ffa502&lUpdate Available");
-                ChatUI.sendItem(sender, "Download", "&b" + result.releaseUrl());
+                ChatUI.sendItem(sender, "Download", "&b" + sanitizeDisplayText(result.releaseUrl()));
             } else {
                 ChatUI.sendItem(sender, "Status", "&#2ed573&lUp to Date");
             }
@@ -112,10 +125,13 @@ public class UpdateCheckerService {
     }
 
     /**
-     * Notifies an admin player on join if an update is available and notification is enabled.
-     * Deduplicated per player UUID + latestVersion to avoid proxy server-switch spam.
+     * Notifies an admin player on join if an update is available, subject to per-UUID cooldown.
      */
     public void notifyAdminIfOutdated(PlatformPlayer player) {
+        notifyAdminIfOutdated(player, System.currentTimeMillis());
+    }
+
+    void notifyAdminIfOutdated(PlatformPlayer player, long nowEpochMs) {
         if (player == null || !player.isOnline()) {
             return;
         }
@@ -130,20 +146,75 @@ public class UpdateCheckerService {
         if (result == null || !result.hasUpdate()) {
             return;
         }
-        String previousNotified = notifiedAdmins.put(player.getUniqueId(), result.latestVersion());
-        if (result.latestVersion().equals(previousNotified)) {
+
+        long cooldownMinutes = Math.max(1L, core.getConfig().getLong("update-checker.notify-cooldown-minutes", 60));
+        long cooldownMs = TimeUnit.MINUTES.toMillis(cooldownMinutes);
+        UUID uuid = player.getUniqueId();
+        Long lastNotified = lastNotifiedEpochMs.get(uuid);
+        if (lastNotified != null && (nowEpochMs - lastNotified) < cooldownMs) {
             return;
         }
+        lastNotifiedEpochMs.put(uuid, nowEpochMs);
 
         ChatUI.sendHeader(player, "VOTIFY", "UPDATE AVAILABLE");
-        ChatUI.sendItem(player, "Running", "&f" + result.currentVersion());
-        ChatUI.sendItem(player, "Latest", "&#2ed573&l" + result.latestVersion());
-        ChatUI.sendItem(player, "Download", "&b" + result.releaseUrl());
+        ChatUI.sendItem(player, "Running", "&f" + sanitizeDisplayText(result.currentVersion()));
+        ChatUI.sendItem(player, "Latest", "&#2ed573&l" + sanitizeDisplayText(result.latestVersion()));
+        ChatUI.sendItem(player, "Download", "&b" + sanitizeDisplayText(result.releaseUrl()));
         ChatUI.sendFooter(player);
     }
 
     public UpdateCheckResult getCachedResult() {
         return cachedResult.get();
+    }
+
+    void setCachedResultForTest(UpdateCheckResult result) {
+        cachedResult.set(result);
+    }
+
+    boolean isStartupLogPendingForTest() {
+        return pendingStartupLog.get() != null;
+    }
+
+    void dispatchStartupLog(UpdateCheckResult result) {
+        if (startupCompleted.get()) {
+            logStartupResult(result);
+            return;
+        }
+        pendingStartupLog.set(result);
+        // Double-check to prevent a race if markStartupCompleted() ran concurrently
+        if (startupCompleted.get()) {
+            UpdateCheckResult flushed = pendingStartupLog.getAndSet(null);
+            if (flushed != null) {
+                logStartupResult(flushed);
+            }
+        }
+    }
+
+    private void logStartupResult(UpdateCheckResult result) {
+        if (result.errorMessage() != null) {
+            if (core.getConfig().getBoolean("debug", false)) {
+                core.getPlatform().getLogger().warning("[UpdateChecker] Check skipped: " + sanitizeDisplayText(result.errorMessage()));
+            }
+            return;
+        }
+        if (result.hasUpdate()) {
+            core.getPlatform().getLogger().info("==========================================================");
+            core.getPlatform().getLogger().info("A new Votify update is available: v" + sanitizeDisplayText(result.latestVersion())
+                    + " (running v" + sanitizeDisplayText(result.currentVersion()) + ")");
+            core.getPlatform().getLogger().info("Download: " + sanitizeDisplayText(result.releaseUrl()));
+            core.getPlatform().getLogger().info("==========================================================");
+        } else {
+            core.getPlatform().getLogger().info("[UpdateChecker] Votify v" + sanitizeDisplayText(result.currentVersion()) + " is up to date.");
+        }
+    }
+
+    boolean isCacheFresh(UpdateCheckResult existing, long nowEpochMs) {
+        if (existing == null || existing.errorMessage() != null) {
+            return false;
+        }
+        long intervalHours = Math.max(1L, core.getConfig().getLong("update-checker.check-interval-hours", 6));
+        long ttlMs = TimeUnit.HOURS.toMillis(intervalHours);
+        return (nowEpochMs - existing.checkedAtEpochMs()) < ttlMs;
     }
 
     UpdateCheckResult fetchLatestRelease(String currentVersion) {
@@ -183,7 +254,7 @@ public class UpdateCheckerService {
             String rawTag = root.has("tag_name") && !root.get("tag_name").isJsonNull()
                     ? root.get("tag_name").getAsString()
                     : "";
-            String latest = normalizeVersion(rawTag);
+            String latest = sanitizeDisplayText(normalizeVersion(rawTag));
             if (latest.isEmpty()) {
                 return new UpdateCheckResult(true, safeCurrent, safeCurrent, DEFAULT_RELEASES_URL,
                         System.currentTimeMillis(), "Missing tag_name");
@@ -191,8 +262,8 @@ public class UpdateCheckerService {
 
             String releaseUrl = DEFAULT_RELEASES_URL;
             if (root.has("html_url") && !root.get("html_url").isJsonNull()) {
-                String candidate = root.get("html_url").getAsString().trim();
-                if (candidate.startsWith("https://")) {
+                String candidate = sanitizeDisplayText(root.get("html_url").getAsString().trim());
+                if (candidate.startsWith(ALLOWED_URL_PREFIX)) {
                     releaseUrl = candidate;
                 }
             }
@@ -207,6 +278,7 @@ public class UpdateCheckerService {
 
     /**
      * Compares two semantic version strings (e.g., "1.2.1" vs "1.2.0").
+     * Pre-release suffixes (e.g., "-SNAPSHOT", "-beta") sort lower than the matching release version.
      */
     public static boolean isNewerVersion(String latestVersion, String currentVersion) {
         String latest = normalizeVersion(latestVersion);
@@ -253,6 +325,16 @@ public class UpdateCheckerService {
             trimmed = trimmed.substring(1).trim();
         }
         return trimmed;
+    }
+
+    /**
+     * Strips control characters and legacy Minecraft formatting prefixes (& / §) from external strings.
+     */
+    static String sanitizeDisplayText(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input.replaceAll("[\\r\\n\\t\\p{Cntrl}&§]", "").trim();
     }
 
     private static int[] parseNumericParts(String coreVersion) {

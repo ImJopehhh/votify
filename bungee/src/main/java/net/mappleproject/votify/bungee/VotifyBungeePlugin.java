@@ -39,6 +39,7 @@ public final class VotifyBungeePlugin extends Plugin {
         getProxy().getPluginManager().registerCommand(this, BungeeCommands.createAdminCommand(this));
 
         registerMetrics();
+        core.getUpdateCheckerService().markStartupCompleted();
     }
 
     @Override
