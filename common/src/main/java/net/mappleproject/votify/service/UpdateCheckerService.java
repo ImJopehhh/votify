@@ -139,7 +139,8 @@ public class UpdateCheckerService {
                 || !core.getConfig().getBoolean("update-checker.notify-admins-on-join", true)) {
             return;
         }
-        if (!player.hasPermission("votify.admin")) {
+        String updatePermBase = isProxyEnvironment() ? "votifyproxy.admin" : "votify.admin";
+        if (!player.hasPermission(updatePermBase + ".update") && !player.hasPermission(updatePermBase + ".*")) {
             return;
         }
         UpdateCheckResult result = cachedResult.get();
@@ -161,6 +162,12 @@ public class UpdateCheckerService {
         ChatUI.sendItem(player, "Latest", "&#2ed573&l" + sanitizeDisplayText(result.latestVersion()));
         ChatUI.sendItem(player, "Download", "&b" + sanitizeDisplayText(result.releaseUrl()));
         ChatUI.sendFooter(player);
+    }
+
+    private boolean isProxyEnvironment() {
+        var env = core.getPlatform().getEnvironmentType();
+        return env == net.mappleproject.votify.platform.VotifyPlatform.EnvironmentType.PROXY_VELOCITY
+                || env == net.mappleproject.votify.platform.VotifyPlatform.EnvironmentType.PROXY_BUNGEECORD;
     }
 
     public UpdateCheckResult getCachedResult() {

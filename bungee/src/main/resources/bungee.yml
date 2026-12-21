@@ -3,4 +3,4 @@ main: net.mappleproject.votify.bungee.VotifyBungeePlugin
 version: ${project.version}
 author: ImJopeh
 description: High-performance multi-platform voter reward plugin.
-softDepends: [NuVotifier, Votifier]
+softDepends: [NuVotifier, Votifier, floodgate]

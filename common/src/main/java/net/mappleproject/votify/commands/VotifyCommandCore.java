@@ -5,16 +5,16 @@ import net.mappleproject.votify.platform.PlatformCommandSender;
 import net.mappleproject.votify.platform.PlatformPlayer;
 import net.mappleproject.votify.util.ChatUI;
 import net.mappleproject.votify.util.ColorUtil;
+import net.mappleproject.votify.util.FloodgateHook;
 
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Shared /votify command logic across Bukkit, Velocity, and BungeeCord.
+ * Shared /votify command logic and permission checks across platforms.
  */
 public class VotifyCommandCore {
 
@@ -24,8 +24,22 @@ public class VotifyCommandCore {
         this.core = core;
     }
 
+    public boolean hasPlayerPerm(PlatformCommandSender sender, String node) {
+        if (sender == null) {
+            return false;
+        }
+        if (sender.hasPermission("votify.*")) {
+            return true;
+        }
+        return node != null && !node.isEmpty() && sender.hasPermission("votify." + node);
+    }
+
     public void execute(PlatformCommandSender sender, String[] args) {
         if (args.length == 0) {
+            if (!hasPlayerPerm(sender, "use")) {
+                sender.sendMessage(core.getMessage("no-permission"));
+                return;
+            }
             if (sender instanceof PlatformPlayer player) {
                 sendSitesInChat(player);
                 sendHelpMessage(sender);
@@ -37,8 +51,18 @@ public class VotifyCommandCore {
 
         String sub = args[0].toLowerCase();
         switch (sub) {
-            case "help" -> sendHelpMessage(sender);
+            case "help" -> {
+                if (!hasPlayerPerm(sender, "help")) {
+                    sender.sendMessage(core.getMessage("no-permission"));
+                    return;
+                }
+                sendHelpMessage(sender);
+            }
             case "sites", "links" -> {
+                if (!hasPlayerPerm(sender, "sites")) {
+                    sender.sendMessage(core.getMessage("no-permission"));
+                    return;
+                }
                 if (sender instanceof PlatformPlayer player) {
                     sendSitesInChat(player);
                 } else {
@@ -46,13 +70,17 @@ public class VotifyCommandCore {
                 }
             }
             case "leaderboard", "topvoter", "top" -> {
-                if (sender instanceof PlatformPlayer player) {
-                    sendLeaderboardInChat(player);
-                } else {
-                    sendLeaderboardInChat(sender);
+                if (!hasPlayerPerm(sender, "leaderboard")) {
+                    sender.sendMessage(core.getMessage("no-permission"));
+                    return;
                 }
+                sendLeaderboardInChat(sender);
             }
             case "info", "stats", "stat", "me" -> {
+                if (!hasPlayerPerm(sender, "info")) {
+                    sender.sendMessage(core.getMessage("no-permission"));
+                    return;
+                }
                 if (sender instanceof PlatformPlayer player) {
                     sendPlayerStatsInChat(player);
                 } else {
@@ -60,6 +88,10 @@ public class VotifyCommandCore {
                 }
             }
             case "claim" -> {
+                if (!hasPlayerPerm(sender, "claim")) {
+                    sender.sendMessage(core.getMessage("no-permission"));
+                    return;
+                }
                 if (sender instanceof PlatformPlayer player) {
                     boolean ok = core.getVoteDataService().claimReward(player.getUniqueId());
                     if (ok) {
@@ -71,8 +103,19 @@ public class VotifyCommandCore {
                     ChatUI.sendError(sender, "This command can only be used by players.");
                 }
             }
-            default -> sendHelpMessage(sender);
+            default -> {
+                if (!hasPlayerPerm(sender, "help")) {
+                    sender.sendMessage(core.getMessage("no-permission"));
+                    return;
+                }
+                sendHelpMessage(sender);
+            }
         }
+    }
+
+    public void sendProxyInfoMessage(PlatformCommandSender sender) {
+        String version = core.getPlatform().getPluginVersion();
+        sender.sendMessage(ColorUtil.colorize("&#ffa502» &fVotify &e" + version + " &7made by &#f5af19MappleProject"));
     }
 
     public void sendLeaderboardInChat(PlatformCommandSender sender) {
@@ -112,17 +155,25 @@ public class VotifyCommandCore {
             return;
         }
 
+        boolean isBedrock = FloodgateHook.isBedrockPlayer(player.getUniqueId());
         ChatUI.sendHeader(player, "VOTIFY", "VOTE SITES");
-        ChatUI.sendLine(player, "&7Click a site below to open the voting link:");
+        ChatUI.sendLine(player, isBedrock
+                ? "&7Copy or open a voting link below:"
+                : "&7Click a site below to open the voting link:");
 
         int num = 1;
         for (String key : keys) {
             String name = core.getConfig().getString("vote-sites." + key + ".name", key);
-            String url = core.getConfig().getString("vote-sites." + key + ".url", "");
-            String prefix = ChatUI.formatSiteEntryPrefix(num, name);
-            String button = ColorUtil.colorize("&#2ed573&l[CLICK TO VOTE]");
-            String hover = ColorUtil.colorize("&#ffa502» &bClick to open:\n&f" + url);
-            player.sendClickableUrl(prefix, button, hover, url, num + ". " + ColorUtil.stripColor(ColorUtil.colorize(name)));
+            String url = core.getConfig().getString("vote-sites." + key + ".url", "").trim();
+            if (isBedrock) {
+                String plainName = ColorUtil.stripColor(ColorUtil.colorize(name));
+                ChatUI.sendItem(player, num + ". " + plainName, "&b" + url);
+            } else {
+                String prefix = ChatUI.formatSiteEntryPrefix(num, name);
+                String button = ColorUtil.colorize("&#2ed573&l[Click Me]");
+                String hover = ColorUtil.colorize("&#ffa502» &bClick to open:\n&f" + url);
+                player.sendClickableUrl(prefix, button, hover, url, num + ". " + ColorUtil.stripColor(ColorUtil.colorize(name)));
+            }
             num++;
         }
         ChatUI.sendFooter(player);
@@ -133,15 +184,40 @@ public class VotifyCommandCore {
         ChatUI.sendCommand(sender, "/votify", "Open the interactive Vote Menu.");
         ChatUI.sendCommand(sender, "/votify sites", "View voting websites & links.");
         ChatUI.sendCommand(sender, "/votify top", "View Top Voter Leaderboard.");
-        ChatUI.sendCommand(sender, "/votify stats", "View your vote statistics.");
+        ChatUI.sendCommand(sender, "/votify info", "View your vote statistics.");
         ChatUI.sendCommand(sender, "/votify claim", "Claim Top Voter Rewards.");
         ChatUI.sendFooter(sender);
     }
 
+    public List<String> tabComplete(PlatformCommandSender sender, String[] args) {
+        if (args.length == 1) {
+            List<String> allowed = new ArrayList<>();
+            if (hasPlayerPerm(sender, "help")) allowed.add("help");
+            if (hasPlayerPerm(sender, "sites")) {
+                allowed.add("sites");
+                allowed.add("links");
+            }
+            if (hasPlayerPerm(sender, "leaderboard")) {
+                allowed.add("leaderboard");
+                allowed.add("top");
+            }
+            if (hasPlayerPerm(sender, "info")) {
+                allowed.add("info");
+                allowed.add("stats");
+            }
+            if (hasPlayerPerm(sender, "claim")) allowed.add("claim");
+            return TabCompleteUtil.filterClosest(allowed, args[0]);
+        }
+        return List.of();
+    }
+
     public List<String> tabComplete(String[] args) {
         if (args.length == 1) {
-            return Arrays.asList("help", "sites", "links", "leaderboard", "top", "info", "stats", "claim");
+            return TabCompleteUtil.filterClosest(
+                    List.of("help", "sites", "links", "leaderboard", "top", "info", "stats", "claim"),
+                    args[0]
+            );
         }
-        return Collections.emptyList();
+        return List.of();
     }
 }

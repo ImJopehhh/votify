@@ -282,7 +282,18 @@ public class VoteDataService {
             core.getPlatform().broadcast(ColorUtil.colorize(msg));
         }
 
+        String titleRaw = core.getConfig().getString("messages.voteparty.title", "");
+        String subtitleRaw = core.getConfig().getString("messages.voteparty.subtitle", "");
+        String title = (titleRaw == null || titleRaw.isEmpty()) ? "" : ColorUtil.colorize(titleRaw);
+        String subtitle = (subtitleRaw == null || subtitleRaw.isEmpty()) ? "" : ColorUtil.colorize(subtitleRaw);
+        boolean sendTitle = !title.isEmpty() || !subtitle.isEmpty();
+
         VotifyPlatform platform = core.getPlatform();
+        if (sendTitle) {
+            for (PlatformPlayer online : platform.getOnlinePlayers()) {
+                online.sendTitle(title, subtitle, 10, 60, 20);
+            }
+        }
         VotifyPlatform.EnvironmentType env = platform.getEnvironmentType();
         if ((env == VotifyPlatform.EnvironmentType.PROXY_VELOCITY || env == VotifyPlatform.EnvironmentType.PROXY_BUNGEECORD)
                 && core.isBridgeActive()) {

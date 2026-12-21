@@ -31,7 +31,8 @@ import java.nio.file.Path;
         authors = {"ImJopeh"},
         dependencies = {
                 @Dependency(id = "nuvotifier", optional = true),
-                @Dependency(id = "votifier", optional = true)
+                @Dependency(id = "votifier", optional = true),
+                @Dependency(id = "floodgate", optional = true)
         }
 )
 public class VotifyVelocityPlugin {
@@ -75,9 +76,9 @@ public class VotifyVelocityPlugin {
         server.getEventManager().register(this, new VelocityListeners(this));
 
         CommandManager cm = server.getCommandManager();
-        cm.register(cm.metaBuilder("votify").aliases("vote", "v").plugin(this).build(),
+        cm.register(cm.metaBuilder("votifyproxy").aliases("vp", "vproxy").plugin(this).build(),
                 VelocityCommands.createPlayerCommand(this));
-        cm.register(cm.metaBuilder("votifyadmin").aliases("vadmin", "va").plugin(this).build(),
+        cm.register(cm.metaBuilder("votifyproxyadmin").aliases("vpa", "vpadmin").plugin(this).build(),
                 VelocityCommands.createAdminCommand(this));
 
         registerMetrics();

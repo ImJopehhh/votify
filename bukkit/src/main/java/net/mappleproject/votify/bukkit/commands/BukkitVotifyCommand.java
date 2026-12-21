@@ -26,8 +26,12 @@ public class BukkitVotifyCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         PlatformCommandSender wrapped = wrap(sender);
         if (args.length == 0) {
+            if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "use")) {
+                sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                return true;
+            }
             if (sender instanceof Player player) {
-                new PlayerGui(plugin, player, PlayerGui.GuiType.MAIN).open();
+                new PlayerGui(plugin, player, PlayerGui.GuiType.MAIN, false).open();
             } else {
                 ChatUI.sendError(wrapped, "This command can only be used by players.");
             }
@@ -37,40 +41,64 @@ public class BukkitVotifyCommand implements CommandExecutor, TabCompleter {
         String sub = args[0].toLowerCase();
         switch (sub) {
             case "sites", "links" -> {
+                if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "sites")) {
+                    sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                    return true;
+                }
                 if (sender instanceof Player player) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.SITES).open();
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.SITES, false).open();
                     plugin.getCore().getVotifyCommandCore().sendSitesInChat((BukkitPlatformPlayer) wrapped);
                 } else {
                     ChatUI.sendError(wrapped, "This command can only be used by players.");
                 }
             }
             case "leaderboard", "topvoter", "top" -> {
-                if (sender instanceof Player player) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.LEADERBOARD).open();
-                    plugin.getCore().getVotifyCommandCore().sendLeaderboardInChat(wrapped);
-                } else {
-                    plugin.getCore().getVotifyCommandCore().sendLeaderboardInChat(wrapped);
+                if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "leaderboard")) {
+                    sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                    return true;
                 }
+                if (sender instanceof Player player) {
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.LEADERBOARD, false).open();
+                }
+                plugin.getCore().getVotifyCommandCore().sendLeaderboardInChat(wrapped);
             }
             case "info", "stats", "stat", "me" -> {
+                if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "info")) {
+                    sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                    return true;
+                }
                 if (sender instanceof Player player) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.STATS).open();
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.STATS, false).open();
                     plugin.getCore().getVotifyCommandCore().sendPlayerStatsInChat((BukkitPlatformPlayer) wrapped);
                 } else {
                     ChatUI.sendError(wrapped, "This command can only be used by players.");
                 }
             }
             case "claim" -> {
+                if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "claim")) {
+                    sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                    return true;
+                }
                 if (sender instanceof Player player) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.CLAIM).open();
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.CLAIM, false).open();
                 } else {
                     ChatUI.sendError(wrapped, "This command can only be used by players.");
                 }
             }
-            case "help" -> plugin.getCore().getVotifyCommandCore().sendHelpMessage(wrapped);
+            case "help" -> {
+                if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "help")) {
+                    sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                    return true;
+                }
+                plugin.getCore().getVotifyCommandCore().sendHelpMessage(wrapped);
+            }
             default -> {
+                if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "use")) {
+                    sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                    return true;
+                }
                 if (sender instanceof Player player) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.MAIN).open();
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.MAIN, false).open();
                 } else {
                     plugin.getCore().getVotifyCommandCore().sendHelpMessage(wrapped);
                 }
@@ -81,7 +109,7 @@ public class BukkitVotifyCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        return plugin.getCore().getVotifyCommandCore().tabComplete(args);
+        return plugin.getCore().getVotifyCommandCore().tabComplete(wrap(sender), args);
     }
 
     private PlatformCommandSender wrap(CommandSender sender) {

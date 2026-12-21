@@ -1,15 +1,18 @@
 package net.mappleproject.votify.bukkit.util;
 
 import net.mappleproject.votify.util.ChatUI;
+import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.entity.Player;
+
+import java.util.Locale;
 
 /**
  * Sends clickable URL chat components on Paper/Purpur/Folia/Spigot
- * with a clean ChatUI fallback on pure CraftBukkit servers without Spigot chat APIs.
+ * with a clean ChatUI fallback when URLs lack http(s):// or Spigot chat APIs are unavailable.
  */
 public final class ChatLinkDispatcher {
 
@@ -25,15 +28,32 @@ public final class ChatLinkDispatcher {
             String url,
             String fallbackLabel
     ) {
+        String safeUrl = (url == null) ? "" : url.trim();
+        String lowerUrl = safeUrl.toLowerCase(Locale.ROOT);
+        if (!lowerUrl.startsWith("https://") && !lowerUrl.startsWith("http://")) {
+            player.sendMessage(ChatUI.formatItem(fallbackLabel, "&b" + safeUrl));
+            return;
+        }
+
         try {
-            TextComponent msg = new TextComponent(TextComponent.fromLegacyText(prefixLegacy));
-            TextComponent btn = new TextComponent(TextComponent.fromLegacyText(buttonLegacy));
-            btn.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url));
-            btn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(hoverLegacy).create()));
-            msg.addExtra(btn);
+            ClickEvent clickEvent = new ClickEvent(ClickEvent.Action.OPEN_URL, safeUrl);
+            HoverEvent hoverEvent = new HoverEvent(
+                    HoverEvent.Action.SHOW_TEXT,
+                    new Text(TextComponent.fromLegacyText(hoverLegacy))
+            );
+
+            TextComponent msg = new TextComponent();
+            for (BaseComponent part : TextComponent.fromLegacyText(prefixLegacy)) {
+                msg.addExtra(part);
+            }
+            for (BaseComponent btnPart : TextComponent.fromLegacyText(buttonLegacy)) {
+                btnPart.setClickEvent(clickEvent);
+                btnPart.setHoverEvent(hoverEvent);
+                msg.addExtra(btnPart);
+            }
             player.spigot().sendMessage(msg);
         } catch (UnsupportedOperationException | LinkageError ex) {
-            player.sendMessage(ChatUI.formatItem(fallbackLabel, "&b" + url));
+            player.sendMessage(ChatUI.formatItem(fallbackLabel, "&b" + safeUrl));
         }
     }
 }

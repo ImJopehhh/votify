@@ -133,13 +133,14 @@ messages:
   reload: "&#2ed573» &lSUCCESS:&r &fConfiguration reloaded successfully."
   voteparty:
     progress: "%prefix%&e&lVOTE PARTY &7Another vote has been counted! &8(&e%current_votes%&7/&6%required_votes%&8)"
+    title: "&#f5af19&lVOTE PARTY"
+    subtitle: "&fEveryone online is receiving party rewards!"
     reached:
       - ""
       - "&8&m----------------------------------------"
       - "  &#f5af19&lVOTE PARTY &8• &f&lGOAL REACHED"
       - "&8&m----------------------------------------"
-      - "  &#ffa502» &7Status: &#2ed573&lActivated"
-      - "  &#ffa502» &7Reward: &fEveryone online receives a reward!"
+      - "  &fEveryone online is receiving party rewards!"
       - "&8&m----------------------------------------"
       - ""
 
