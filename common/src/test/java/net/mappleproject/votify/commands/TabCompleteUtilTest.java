@@ -34,9 +34,10 @@ class TabCompleteUtilTest {
     }
 
     @Test
-    void fallsBackToSubstringThenClosestLevenshteinMatch() {
-        assertEquals(List.of("leaderboard"), TabCompleteUtil.filterClosest(PLAYER_SUBS, "board"));
-        assertEquals(List.of("help"), TabCompleteUtil.filterClosest(ADMIN_SUBS, "hepl"));
-        assertEquals(List.of("info"), TabCompleteUtil.filterClosest(PLAYER_SUBS, "infz"));
+    void returnsEmptyWhenNoCandidateMatches() {
+        assertEquals(List.of(), TabCompleteUtil.filterClosest(PLAYER_SUBS, "aakddwfnd"));
+        assertEquals(List.of(), TabCompleteUtil.filterClosest(ADMIN_SUBS, "hepl"));
+        assertEquals(List.of(), TabCompleteUtil.filterClosest(PLAYER_SUBS, "infz"));
+        assertEquals(List.of(), TabCompleteUtil.filterClosest(PLAYER_SUBS, "board"));
     }
 }
