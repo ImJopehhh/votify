@@ -9,6 +9,7 @@ import net.mappleproject.votify.bukkit.platform.BukkitPlatformPlayer;
 import net.mappleproject.votify.bukkit.util.ChatLinkDispatcher;
 import net.mappleproject.votify.util.ChatUI;
 import net.mappleproject.votify.util.ColorUtil;
+import net.mappleproject.votify.util.FloodgateHook;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -187,51 +188,71 @@ public class GuiListener implements Listener {
 
         if (holder instanceof PlayerGui gui) {
             e.setCancelled(true);
+            int rawSlot = e.getRawSlot();
+            if (rawSlot < 0 || rawSlot >= e.getInventory().getSize()) {
+                return;
+            }
+            BukkitPlatformPlayer wrapped = new BukkitPlatformPlayer(player, plugin.getCore().getConfig().getString("server-name", "backend"));
+
             if (gui.getType() == PlayerGui.GuiType.MAIN) {
                 if (clickedItem.getType() == Material.BEACON) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.SITES).open();
+                    if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "sites")) {
+                        player.sendMessage(plugin.getCore().getMessage("no-permission"));
+                        return;
+                    }
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.SITES, true).open();
                 } else if (clickedItem.getType() == Material.PLAYER_HEAD && clickedItem.getItemMeta() != null
                         && clickedItem.getItemMeta().getDisplayName().contains("Your Stats")) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.STATS).open();
+                    if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "info")) {
+                        player.sendMessage(plugin.getCore().getMessage("no-permission"));
+                        return;
+                    }
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.STATS, true).open();
                 } else if (clickedItem.getType() == Material.GOLD_INGOT) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.LEADERBOARD).open();
+                    if (!plugin.getCore().getVotifyCommandCore().hasPlayerPerm(wrapped, "leaderboard")) {
+                        player.sendMessage(plugin.getCore().getMessage("no-permission"));
+                        return;
+                    }
+                    new PlayerGui(plugin, player, PlayerGui.GuiType.LEADERBOARD, true).open();
                 }
             } else if (gui.getType() == PlayerGui.GuiType.SITES) {
-                if (clickedItem.getType() == Material.ARROW && clickedItem.getItemMeta() != null
-                        && clickedItem.getItemMeta().getDisplayName().contains("Back")) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.MAIN).open();
+                if (rawSlot == 22 && clickedItem.getType() == Material.ARROW) {
+                    handleNavigationArrow(player, gui);
                     return;
                 }
-                Set<String> keys = plugin.getCore().getConfig().getKeys("vote-sites");
-                if (!keys.isEmpty() && clickedItem.hasItemMeta() && clickedItem.getItemMeta().hasDisplayName()) {
-                    String itemName = clickedItem.getItemMeta().getDisplayName();
-                    for (String key : keys) {
-                        String rawName = plugin.getCore().getConfig().getString("vote-sites." + key + ".name", key);
-                        String siteName = ColorUtil.colorize(rawName);
-                        if (itemName.equals(siteName)) {
-                            String url = plugin.getCore().getConfig().getString("vote-sites." + key + ".url", "");
-                            player.closeInventory();
-                            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
-
-                            BukkitPlatformPlayer sender = new BukkitPlatformPlayer(player, "");
-                            ChatUI.sendHeader(sender, "VOTIFY", "VOTE LINK");
-                            ChatLinkDispatcher.sendClickableUrl(
-                                    player,
-                                    ColorUtil.colorize("  " + ChatUI.CHEVRON_HEX + "» &7Site: &f" + siteName + " "),
-                                    ColorUtil.colorize("&#2ed573&l[CLICK TO OPEN LINK]"),
-                                    ColorUtil.colorize("&#ffa502» &bClick to open:\n&f" + url),
-                                    url,
-                                    ColorUtil.stripColor(siteName)
-                            );
-                            ChatUI.sendFooter(sender);
-                            return;
-                        }
-                    }
+                String key = gui.getSiteKeyForSlot(rawSlot);
+                if (key == null) {
+                    return;
                 }
+                String rawName = plugin.getCore().getConfig().getString("vote-sites." + key + ".name", key);
+                String siteName = ColorUtil.colorize(rawName);
+                String url = plugin.getCore().getConfig().getString("vote-sites." + key + ".url", "").trim();
+                player.closeInventory();
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+
+                if (url.isEmpty()) {
+                    ChatUI.sendError(wrapped, "No URL configured for vote site &e" + ColorUtil.stripColor(siteName) + "&f.");
+                    return;
+                }
+
+                ChatUI.sendHeader(wrapped, "VOTIFY", "VOTE LINK");
+                if (FloodgateHook.isBedrockPlayer(player.getUniqueId())) {
+                    ChatUI.sendItem(wrapped, ColorUtil.stripColor(siteName), "&b" + url);
+                } else {
+                    ChatLinkDispatcher.sendClickableUrl(
+                            player,
+                            ColorUtil.colorize("  " + ChatUI.CHEVRON_HEX + "» &7Site: &f" + siteName + " "),
+                            ColorUtil.colorize("&#2ed573&l[Click Me]"),
+                            ColorUtil.colorize("&#ffa502» &bClick to open:\n&f" + url),
+                            url,
+                            ColorUtil.stripColor(siteName)
+                    );
+                }
+                ChatUI.sendFooter(wrapped);
             } else if (gui.getType() == PlayerGui.GuiType.STATS || gui.getType() == PlayerGui.GuiType.LEADERBOARD) {
-                if (clickedItem.getType() == Material.ARROW && clickedItem.getItemMeta() != null
-                        && clickedItem.getItemMeta().getDisplayName().contains("Back")) {
-                    new PlayerGui(plugin, player, PlayerGui.GuiType.MAIN).open();
+                int arrowSlot = (gui.getType() == PlayerGui.GuiType.LEADERBOARD) ? 49 : 22;
+                if (rawSlot == arrowSlot && clickedItem.getType() == Material.ARROW) {
+                    handleNavigationArrow(player, gui);
                 }
             } else if (gui.getType() == PlayerGui.GuiType.CLAIM) {
                 if (clickedItem.getType() == Material.EMERALD) {
@@ -244,6 +265,14 @@ public class GuiListener implements Listener {
                     }
                 }
             }
+        }
+    }
+
+    private void handleNavigationArrow(Player player, PlayerGui gui) {
+        if (gui.isOpenedFromMain()) {
+            new PlayerGui(plugin, player, PlayerGui.GuiType.MAIN).open();
+        } else {
+            player.closeInventory();
         }
     }
 

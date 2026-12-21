@@ -18,7 +18,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Shared /votifyadmin command logic across Bukkit, Velocity, and BungeeCord.
+ * Shared admin command logic across Bukkit (/votifyadmin, votify.admin.*)
+ * and Proxy (/votifyproxyadmin, votifyproxy.admin.*).
  */
 public class VotifyAdminCommandCore {
 
@@ -28,22 +29,77 @@ public class VotifyAdminCommandCore {
         this.core = core;
     }
 
-    public void execute(PlatformCommandSender sender, String[] args) {
-        if (!sender.hasPermission("votify.admin")) {
-            sender.sendMessage(core.getMessage("no-permission"));
-            return;
-        }
+    public boolean isProxyEnvironment() {
+        VotifyPlatform.EnvironmentType env = core.getPlatform().getEnvironmentType();
+        return env == VotifyPlatform.EnvironmentType.PROXY_VELOCITY
+                || env == VotifyPlatform.EnvironmentType.PROXY_BUNGEECORD;
+    }
 
+    public String getPermissionPrefix() {
+        return isProxyEnvironment() ? "votifyproxy.admin" : "votify.admin";
+    }
+
+    public String getCommandLabel() {
+        return isProxyEnvironment() ? "/votifyproxyadmin" : "/votifyadmin";
+    }
+
+    public boolean hasAdminPerm(PlatformCommandSender sender, String subNode) {
+        if (sender == null) {
+            return false;
+        }
+        String prefix = getPermissionPrefix();
+        if (sender.hasPermission(prefix + ".*")) {
+            return true;
+        }
+        return subNode != null && !subNode.isEmpty() && sender.hasPermission(prefix + "." + subNode);
+    }
+
+    public boolean hasAnyAdminPerm(PlatformCommandSender sender) {
+        if (sender == null) {
+            return false;
+        }
+        String prefix = getPermissionPrefix();
+        if (sender.hasPermission(prefix + ".*")) {
+            return true;
+        }
+        List<String> nodes = new ArrayList<>(List.of(
+                "help", "testvote", "party", "setvotes", "resetplayer",
+                "topvoter", "webhook", "votifier", "bridge", "update", "reload"
+        ));
+        if (!isProxyEnvironment()) {
+            nodes.add("editor");
+        }
+        for (String node : nodes) {
+            if (sender.hasPermission(prefix + "." + node)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void execute(PlatformCommandSender sender, String[] args) {
         if (args.length == 0) {
+            if (!hasAdminPerm(sender, "help") && !hasAnyAdminPerm(sender)) {
+                sender.sendMessage(core.getMessage("no-permission"));
+                return;
+            }
             sendHelpMessage(sender);
             return;
         }
 
         String sub = args[0].toLowerCase();
+        String permNode = resolvePermNode(sub);
+        if (permNode != null && !hasAdminPerm(sender, permNode)) {
+            sender.sendMessage(core.getMessage("no-permission"));
+            return;
+        }
+
+        String cmd = getCommandLabel();
         switch (sub) {
+            case "help" -> sendHelpMessage(sender);
             case "testvote" -> {
                 if (args.length < 3) {
-                    ChatUI.sendError(sender, "Usage: /votifyadmin testvote <player> <servicename>");
+                    ChatUI.sendError(sender, "Usage: " + cmd + " testvote <player> <servicename>");
                     return;
                 }
                 String playerName = args[1];
@@ -53,7 +109,7 @@ public class VotifyAdminCommandCore {
             }
             case "topvoter" -> {
                 if (args.length < 2) {
-                    ChatUI.sendError(sender, "Usage: /votifyadmin topvoter <leaderboard|givereward|rewards>");
+                    ChatUI.sendError(sender, "Usage: " + cmd + " topvoter <leaderboard|givereward|rewards>");
                     return;
                 }
                 handleTopVoter(sender, args[1].toLowerCase());
@@ -62,7 +118,7 @@ public class VotifyAdminCommandCore {
             case "setvotes" -> handleSetVotes(sender, args);
             case "resetplayer" -> {
                 if (args.length < 2) {
-                    ChatUI.sendError(sender, "Usage: /votifyadmin resetplayer <player>");
+                    ChatUI.sendError(sender, "Usage: " + cmd + " resetplayer <player>");
                     return;
                 }
                 VotifyPlatform.PlayerIdentity target = core.getPlatform().resolveKnownPlayer(args[1]);
@@ -79,32 +135,58 @@ public class VotifyAdminCommandCore {
             }
             case "webhook" -> {
                 if (args.length < 2 || !args[1].equalsIgnoreCase("test")) {
-                    ChatUI.sendError(sender, "Usage: /votifyadmin webhook test");
+                    ChatUI.sendError(sender, "Usage: " + cmd + " webhook test");
                     return;
                 }
                 core.getWebhookManager().sendTestWebhook(sender);
             }
             case "votifier" -> {
                 if (args.length < 2 || !args[1].equalsIgnoreCase("status")) {
-                    ChatUI.sendError(sender, "Usage: /votifyadmin votifier status");
+                    ChatUI.sendError(sender, "Usage: " + cmd + " votifier status");
                     return;
                 }
                 showVotifierStatus(sender);
             }
             case "bridge" -> {
                 if (args.length < 2 || !args[1].equalsIgnoreCase("status")) {
-                    ChatUI.sendError(sender, "Usage: /votifyadmin bridge status");
+                    ChatUI.sendError(sender, "Usage: " + cmd + " bridge status");
                     return;
                 }
                 showBridgeStatus(sender);
             }
-            default -> sendHelpMessage(sender);
+            case "update" -> core.getUpdateCheckerService().checkForUpdatesForSender(sender);
+            default -> {
+                if (!hasAdminPerm(sender, "help") && !hasAnyAdminPerm(sender)) {
+                    sender.sendMessage(core.getMessage("no-permission"));
+                    return;
+                }
+                sendHelpMessage(sender);
+            }
         }
     }
 
+    private String resolvePermNode(String sub) {
+        return switch (sub) {
+            case "help" -> "help";
+            case "testvote" -> "testvote";
+            case "topvoter" -> "topvoter";
+            case "party" -> "party";
+            case "setvotes" -> "setvotes";
+            case "resetplayer" -> "resetplayer";
+            case "reload" -> "reload";
+            case "webhook" -> "webhook";
+            case "votifier" -> "votifier";
+            case "bridge" -> "bridge";
+            case "update" -> "update";
+            case "editor", "rewardsettings" -> "editor";
+            default -> null;
+        };
+    }
+
     private void handleParty(PlatformCommandSender sender, String[] args) {
+        String cmd = getCommandLabel();
         if (args.length < 2) {
-            ChatUI.sendError(sender, "Usage: /votifyadmin party <force|add|reset> [amount]");
+            ChatUI.sendError(sender, "Usage: " + cmd + " party <force|add|reset> [amount]");
             return;
         }
         String action = args[1].toLowerCase();
@@ -115,7 +197,7 @@ public class VotifyAdminCommandCore {
             }
             case "add" -> {
                 if (args.length < 3) {
-                    ChatUI.sendError(sender, "Usage: /votifyadmin party add <amount>");
+                    ChatUI.sendError(sender, "Usage: " + cmd + " party add <amount>");
                     return;
                 }
                 try {
@@ -131,13 +213,13 @@ public class VotifyAdminCommandCore {
                 core.getVoteDataService().resetVoteParty();
                 ChatUI.sendSuccess(sender, "Vote Party progress has been reset to 0.");
             }
-            default -> ChatUI.sendError(sender, "Unknown action. Use: /votifyadmin party <force|add|reset>");
+            default -> ChatUI.sendError(sender, "Unknown action. Use: " + cmd + " party <force|add|reset>");
         }
     }
 
     private void handleSetVotes(PlatformCommandSender sender, String[] args) {
         if (args.length < 3) {
-            ChatUI.sendError(sender, "Usage: /votifyadmin setvotes <player> <amount> [monthly|weekly|total]");
+            ChatUI.sendError(sender, "Usage: " + getCommandLabel() + " setvotes <player> <amount> [monthly|weekly|total]");
             return;
         }
         int amount;
@@ -266,47 +348,86 @@ public class VotifyAdminCommandCore {
     }
 
     public void sendHelpMessage(PlatformCommandSender sender) {
-        ChatUI.sendHeader(sender, "VOTIFY", "ADMIN PANEL");
-        ChatUI.sendCommand(sender, "/votifyadmin testvote <player> <service>", "Simulate a vote.");
-        ChatUI.sendCommand(sender, "/votifyadmin party <force|add|reset>", "Manage vote party event.");
-        ChatUI.sendCommand(sender, "/votifyadmin setvotes <player> <amount> [type]", "Set player votes.");
-        ChatUI.sendCommand(sender, "/votifyadmin resetplayer <player>", "Reset player votes.");
-        ChatUI.sendCommand(sender, "/votifyadmin topvoter <leaderboard|givereward|rewards>", "Manage top voters.");
-        if (core.getPlatform().getEnvironmentType() == VotifyPlatform.EnvironmentType.STANDALONE_BUKKIT
-                || core.getPlatform().getEnvironmentType() == VotifyPlatform.EnvironmentType.BRIDGED_BACKEND) {
-            ChatUI.sendCommand(sender, "/votifyadmin editor", "Open in-game reward editor GUI.");
+        String cmd = getCommandLabel();
+        ChatUI.sendHeader(sender, "VOTIFY", isProxyEnvironment() ? "PROXY ADMIN PANEL" : "ADMIN PANEL");
+        ChatUI.sendCommand(sender, cmd + " testvote <player> <service>", "Simulate a vote.");
+        ChatUI.sendCommand(sender, cmd + " party <force|add|reset>", "Manage vote party event.");
+        ChatUI.sendCommand(sender, cmd + " setvotes <player> <amount> [type]", "Set player votes.");
+        ChatUI.sendCommand(sender, cmd + " resetplayer <player>", "Reset player votes.");
+        ChatUI.sendCommand(sender, cmd + " topvoter <leaderboard|givereward|rewards>", "Manage top voters.");
+        if (!isProxyEnvironment()) {
+            ChatUI.sendCommand(sender, cmd + " editor", "Open in-game reward editor GUI.");
         }
-        ChatUI.sendCommand(sender, "/votifyadmin webhook test", "Send a test Discord webhook.");
-        ChatUI.sendCommand(sender, "/votifyadmin votifier status", "View Votifier listener status.");
-        ChatUI.sendCommand(sender, "/votifyadmin bridge status", "View Proxy-Backend bridge status.");
-        ChatUI.sendCommand(sender, "/votifyadmin reload", "Reload configuration.");
+        ChatUI.sendCommand(sender, cmd + " webhook test", "Send a test Discord webhook.");
+        ChatUI.sendCommand(sender, cmd + " votifier status", "View Votifier listener status.");
+        ChatUI.sendCommand(sender, cmd + " bridge status", "View Proxy-Backend bridge status.");
+        ChatUI.sendCommand(sender, cmd + " update", "Check for Votify updates.");
+        ChatUI.sendCommand(sender, cmd + " reload", "Reload configuration.");
         ChatUI.sendFooter(sender);
     }
 
-    public List<String> tabComplete(String[] args) {
+    public List<String> tabComplete(PlatformCommandSender sender, String[] args) {
         if (args.length == 1) {
-            List<String> list = new ArrayList<>(Arrays.asList(
-                    "testvote", "party", "setvotes", "resetplayer", "topvoter",
-                    "webhook", "votifier", "bridge", "reload"
-            ));
-            VotifyPlatform.EnvironmentType env = core.getPlatform().getEnvironmentType();
-            if (env == VotifyPlatform.EnvironmentType.STANDALONE_BUKKIT || env == VotifyPlatform.EnvironmentType.BRIDGED_BACKEND) {
-                list.add("editor");
-                list.add("rewardsettings");
+            List<String> allowed = new ArrayList<>();
+            for (String sub : List.of(
+                    "help", "testvote", "party", "setvotes", "resetplayer", "topvoter",
+                    "webhook", "votifier", "bridge", "update", "reload"
+            )) {
+                if (hasAdminPerm(sender, sub)) {
+                    allowed.add(sub);
+                }
             }
-            return list;
+            if (!isProxyEnvironment() && hasAdminPerm(sender, "editor")) {
+                allowed.add("editor");
+                allowed.add("rewardsettings");
+            }
+            return TabCompleteUtil.filterClosest(allowed, args[0]);
         }
         if (args.length == 2) {
-            return switch (args[0].toLowerCase()) {
+            String sub = args[0].toLowerCase();
+            String permNode = resolvePermNode(sub);
+            if (permNode != null && !hasAdminPerm(sender, permNode)) {
+                return Collections.emptyList();
+            }
+            List<String> subOptions = switch (sub) {
                 case "party" -> Arrays.asList("force", "add", "reset");
                 case "topvoter" -> Arrays.asList("leaderboard", "givereward", "rewards");
                 case "webhook" -> Collections.singletonList("test");
                 case "votifier", "bridge" -> Collections.singletonList("status");
                 default -> Collections.emptyList();
             };
+            return TabCompleteUtil.filterClosest(subOptions, args[1]);
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("setvotes") && hasAdminPerm(sender, "setvotes")) {
+            return TabCompleteUtil.filterClosest(Arrays.asList("total", "monthly", "weekly"), args[3]);
+        }
+        return Collections.emptyList();
+    }
+
+    public List<String> tabComplete(String[] args) {
+        if (args.length == 1) {
+            List<String> list = new ArrayList<>(Arrays.asList(
+                    "help", "testvote", "party", "setvotes", "resetplayer", "topvoter",
+                    "webhook", "votifier", "bridge", "update", "reload"
+            ));
+            if (!isProxyEnvironment()) {
+                list.add("editor");
+                list.add("rewardsettings");
+            }
+            return TabCompleteUtil.filterClosest(list, args[0]);
+        }
+        if (args.length == 2) {
+            List<String> subOptions = switch (args[0].toLowerCase()) {
+                case "party" -> Arrays.asList("force", "add", "reset");
+                case "topvoter" -> Arrays.asList("leaderboard", "givereward", "rewards");
+                case "webhook" -> Collections.singletonList("test");
+                case "votifier", "bridge" -> Collections.singletonList("status");
+                default -> Collections.emptyList();
+            };
+            return TabCompleteUtil.filterClosest(subOptions, args[1]);
         }
         if (args.length == 4 && args[0].equalsIgnoreCase("setvotes")) {
-            return Arrays.asList("total", "monthly", "weekly");
+            return TabCompleteUtil.filterClosest(Arrays.asList("total", "monthly", "weekly"), args[3]);
         }
         return Collections.emptyList();
     }

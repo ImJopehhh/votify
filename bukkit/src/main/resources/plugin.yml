@@ -5,7 +5,7 @@ api-version: '1.21'
 folia-supported: true
 author: ImJopeh
 description: High-performance multi-platform voter reward plugin.
-softdepend: [Votifier, NuVotifier, PlaceholderAPI]
+softdepend: [Votifier, NuVotifier, PlaceholderAPI, floodgate]
 
 commands:
   votify:
@@ -13,10 +13,89 @@ commands:
     aliases: [vote, v]
   votifyadmin:
     description: Admin command for Votify.
-    permission: votify.admin
     aliases: [vadmin, va]
 
 permissions:
-  votify.admin:
-    description: Allows access to admin commands for Votify.
+  votify.*:
+    description: Wildcard for all Votify player permissions (excludes admin).
+    default: true
+    children:
+      votify.use: true
+      votify.help: true
+      votify.sites: true
+      votify.leaderboard: true
+      votify.info: true
+      votify.claim: true
+      votify.admin: false
+      votify.admin.*: false
+  votify.use:
+    description: Allows opening the main /votify menu.
+    default: true
+  votify.help:
+    description: Allows viewing /votify help.
+    default: true
+  votify.sites:
+    description: Allows viewing vote sites and links.
+    default: true
+  votify.leaderboard:
+    description: Allows viewing the top voters leaderboard.
+    default: true
+  votify.info:
+    description: Allows viewing personal voting stats.
+    default: true
+  votify.claim:
+    description: Allows claiming top voter rewards.
+    default: true
+
+  votify.admin.*:
+    description: Wildcard for all Votify admin permissions.
+    default: op
+    children:
+      votify.admin.help: true
+      votify.admin.testvote: true
+      votify.admin.party: true
+      votify.admin.setvotes: true
+      votify.admin.resetplayer: true
+      votify.admin.topvoter: true
+      votify.admin.editor: true
+      votify.admin.webhook: true
+      votify.admin.votifier: true
+      votify.admin.bridge: true
+      votify.admin.update: true
+      votify.admin.reload: true
+  votify.admin.help:
+    description: Allows viewing /votifyadmin help.
+    default: op
+  votify.admin.testvote:
+    description: Allows running /votifyadmin testvote.
+    default: op
+  votify.admin.party:
+    description: Allows managing Vote Party via /votifyadmin party.
+    default: op
+  votify.admin.setvotes:
+    description: Allows setting player votes via /votifyadmin setvotes.
+    default: op
+  votify.admin.resetplayer:
+    description: Allows resetting player votes via /votifyadmin resetplayer.
+    default: op
+  votify.admin.topvoter:
+    description: Allows managing top voters via /votifyadmin topvoter.
+    default: op
+  votify.admin.editor:
+    description: Allows opening the in-game reward editor GUI.
+    default: op
+  votify.admin.webhook:
+    description: Allows testing Discord webhooks via /votifyadmin webhook.
+    default: op
+  votify.admin.votifier:
+    description: Allows viewing Votifier listener status.
+    default: op
+  votify.admin.bridge:
+    description: Allows viewing Proxy-Backend bridge status.
+    default: op
+  votify.admin.update:
+    description: Allows checking for Votify updates and receiving join alerts.
+    default: op
+  votify.admin.reload:
+    description: Allows reloading Votify configuration.
     default: op

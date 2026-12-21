@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Central platform-neutral vote processor handling validation, atomic milestone locking,
@@ -31,6 +32,7 @@ public class VoteProcessingService {
 
     private final VotifyCore core;
     private final ConcurrentHashMap<UUID, Object> playerLocks = new ConcurrentHashMap<>();
+    private final AtomicInteger votesSinceLastMetrics = new AtomicInteger(0);
 
     public VoteProcessingService(VotifyCore core) {
         this.core = core;
@@ -108,6 +110,14 @@ public class VoteProcessingService {
         }
 
         core.getWebhookManager().sendVoteNotification(resolvedName, safeService);
+        votesSinceLastMetrics.incrementAndGet();
+    }
+
+    /**
+     * Returns and resets the number of valid votes processed since the last bStats metrics collection.
+     */
+    public int consumeMetricsVoteCount() {
+        return votesSinceLastMetrics.getAndSet(0);
     }
 
     private void routeProxyVoteToBackend(UUID playerUuid, String playerName, String serviceName, List<String> rewards) {

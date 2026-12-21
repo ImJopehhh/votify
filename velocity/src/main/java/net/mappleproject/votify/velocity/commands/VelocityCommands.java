@@ -20,14 +20,12 @@ public class VelocityCommands {
         return new SimpleCommand() {
             @Override
             public void execute(Invocation invocation) {
-                PlatformCommandSender sender = wrap(invocation.source());
-                plugin.getCore().getVotifyCommandCore().execute(sender, invocation.arguments());
+                plugin.getCore().getVotifyCommandCore().sendProxyInfoMessage(wrap(invocation.source()));
             }
 
             @Override
             public CompletableFuture<List<String>> suggestAsync(Invocation invocation) {
-                return CompletableFuture.completedFuture(
-                        plugin.getCore().getVotifyCommandCore().tabComplete(invocation.arguments()));
+                return CompletableFuture.completedFuture(List.of());
             }
         };
     }
@@ -42,16 +40,14 @@ public class VelocityCommands {
 
             @Override
             public boolean hasPermission(Invocation invocation) {
-                return invocation.source().hasPermission("votify.admin");
+                return plugin.getCore().getVotifyAdminCommandCore().hasAnyAdminPerm(wrap(invocation.source()));
             }
 
             @Override
             public CompletableFuture<List<String>> suggestAsync(Invocation invocation) {
-                if (!invocation.source().hasPermission("votify.admin")) {
-                    return CompletableFuture.completedFuture(List.of());
-                }
+                PlatformCommandSender sender = wrap(invocation.source());
                 return CompletableFuture.completedFuture(
-                        plugin.getCore().getVotifyAdminCommandCore().tabComplete(invocation.arguments()));
+                        plugin.getCore().getVotifyAdminCommandCore().tabComplete(sender, invocation.arguments()));
             }
         };
     }

@@ -62,7 +62,7 @@ public class VelocityPlatformAdapter implements VotifyPlatform {
 
     @Override
     public String getPluginVersion() {
-        return "1.2.0";
+        return "1.2.1";
     }
 
     @Override

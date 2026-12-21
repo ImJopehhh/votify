@@ -17,41 +17,41 @@ public final class BungeeCommands {
     }
 
     public static Command createPlayerCommand(VotifyBungeePlugin plugin) {
-        return new PlayerCmd(plugin);
+        return new ProxyInfoCmd(plugin);
     }
 
     public static Command createAdminCommand(VotifyBungeePlugin plugin) {
-        return new AdminCmd(plugin);
+        return new ProxyAdminCmd(plugin);
     }
 
     private static PlatformCommandSender wrap(CommandSender sender) {
         return (sender instanceof ProxiedPlayer p) ? new BungeePlatformPlayer(p) : new BungeeCommandSender(sender);
     }
 
-    private static final class PlayerCmd extends Command implements TabExecutor {
+    private static final class ProxyInfoCmd extends Command implements TabExecutor {
         private final VotifyBungeePlugin plugin;
 
-        private PlayerCmd(VotifyBungeePlugin plugin) {
-            super("votify", null, "vote", "v");
+        private ProxyInfoCmd(VotifyBungeePlugin plugin) {
+            super("votifyproxy", null, "vp", "vproxy");
             this.plugin = plugin;
         }
 
         @Override
         public void execute(CommandSender sender, String[] args) {
-            plugin.getCore().getVotifyCommandCore().execute(wrap(sender), args);
+            plugin.getCore().getVotifyCommandCore().sendProxyInfoMessage(wrap(sender));
         }
 
         @Override
         public Iterable<String> onTabComplete(CommandSender sender, String[] args) {
-            return plugin.getCore().getVotifyCommandCore().tabComplete(args);
+            return Collections.emptyList();
         }
     }
 
-    private static final class AdminCmd extends Command implements TabExecutor {
+    private static final class ProxyAdminCmd extends Command implements TabExecutor {
         private final VotifyBungeePlugin plugin;
 
-        private AdminCmd(VotifyBungeePlugin plugin) {
-            super("votifyadmin", "votify.admin", "vadmin", "va");
+        private ProxyAdminCmd(VotifyBungeePlugin plugin) {
+            super("votifyproxyadmin", null, "vpa", "vpadmin");
             this.plugin = plugin;
         }
 
@@ -62,10 +62,7 @@ public final class BungeeCommands {
 
         @Override
         public Iterable<String> onTabComplete(CommandSender sender, String[] args) {
-            if (!sender.hasPermission("votify.admin")) {
-                return Collections.emptyList();
-            }
-            return plugin.getCore().getVotifyAdminCommandCore().tabComplete(args);
+            return plugin.getCore().getVotifyAdminCommandCore().tabComplete(wrap(sender), args);
         }
     }
 }

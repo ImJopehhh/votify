@@ -12,6 +12,7 @@ import net.mappleproject.votify.platform.CancellableTask;
 import net.mappleproject.votify.platform.ConfigTemplateInstaller;
 import net.mappleproject.votify.platform.VotifyPlatform;
 import net.mappleproject.votify.platform.YamlConfigAdapter;
+import net.mappleproject.votify.service.UpdateCheckerService;
 import net.mappleproject.votify.service.VoteDataService;
 import net.mappleproject.votify.service.VotePartyClaimCache;
 import net.mappleproject.votify.service.VoteProcessingService;
@@ -52,6 +53,7 @@ public class VotifyCore {
     private DatabaseManager databaseManager;
     private VoteDataService voteDataService;
     private VoteProcessingService voteProcessingService;
+    private UpdateCheckerService updateCheckerService;
     private DiscordWebhookManager webhookManager;
     private VotifyCommandCore votifyCommandCore;
     private VotifyAdminCommandCore votifyAdminCommandCore;
@@ -87,6 +89,7 @@ public class VotifyCore {
         this.voteDataService = new VoteDataService(this);
         this.webhookManager = new DiscordWebhookManager(this);
         this.voteProcessingService = new VoteProcessingService(this);
+        this.updateCheckerService = new UpdateCheckerService(this);
         this.votifyCommandCore = new VotifyCommandCore(this);
         this.votifyAdminCommandCore = new VotifyAdminCommandCore(this);
 
@@ -107,6 +110,7 @@ public class VotifyCore {
         }, 18000L, 18000L);
 
         platform.getLogger().info("Votify v" + platform.getPluginVersion() + " enabled on " + platform.getPlatformLabel() + ".");
+        this.updateCheckerService.checkForUpdatesAsync(true);
     }
 
     public void disable() {
@@ -287,6 +291,14 @@ public class VotifyCore {
         };
     }
 
+    public String getVoteSitesCountBucket() {
+        int count = config.getKeys("vote-sites").size();
+        if (count == 0) return "0";
+        if (count <= 2) return "1-2";
+        if (count <= 5) return "3-5";
+        return "6+";
+    }
+
     public VotifyPlatform getPlatform() {
         return platform;
     }
@@ -309,6 +321,10 @@ public class VotifyCore {
 
     public VoteProcessingService getVoteProcessingService() {
         return voteProcessingService;
+    }
+
+    public UpdateCheckerService getUpdateCheckerService() {
+        return updateCheckerService;
     }
 
     public DiscordWebhookManager getWebhookManager() {

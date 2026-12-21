@@ -24,16 +24,13 @@ public class BukkitVotifyAdminCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        PlatformCommandSender wrapped = (sender instanceof Player p)
-                ? new BukkitPlatformPlayer(p, plugin.getCore().getConfig().getString("server-name", "backend"))
-                : new BukkitCommandSender(sender);
-
-        if (!sender.hasPermission("votify.admin")) {
-            sender.sendMessage(plugin.getCore().getMessage("no-permission"));
-            return true;
-        }
+        PlatformCommandSender wrapped = wrap(sender);
 
         if (args.length > 0 && (args[0].equalsIgnoreCase("editor") || args[0].equalsIgnoreCase("rewardsettings"))) {
+            if (!plugin.getCore().getVotifyAdminCommandCore().hasAdminPerm(wrapped, "editor")) {
+                sender.sendMessage(plugin.getCore().getMessage("no-permission"));
+                return true;
+            }
             if (!(sender instanceof Player player)) {
                 ChatUI.sendError(wrapped, "This command can only be executed by a player.");
                 return true;
@@ -48,14 +45,20 @@ public class BukkitVotifyAdminCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (!sender.hasPermission("votify.admin")) {
-            return List.of();
-        }
-        if (args.length == 2 && (args[0].equalsIgnoreCase("testvote")
-                || args[0].equalsIgnoreCase("setvotes")
-                || args[0].equalsIgnoreCase("resetplayer"))) {
+        PlatformCommandSender wrapped = wrap(sender);
+        if (args.length == 2 && (
+                (args[0].equalsIgnoreCase("testvote") && plugin.getCore().getVotifyAdminCommandCore().hasAdminPerm(wrapped, "testvote"))
+                        || (args[0].equalsIgnoreCase("setvotes") && plugin.getCore().getVotifyAdminCommandCore().hasAdminPerm(wrapped, "setvotes"))
+                        || (args[0].equalsIgnoreCase("resetplayer") && plugin.getCore().getVotifyAdminCommandCore().hasAdminPerm(wrapped, "resetplayer"))
+        )) {
             return null;
         }
-        return plugin.getCore().getVotifyAdminCommandCore().tabComplete(args);
+        return plugin.getCore().getVotifyAdminCommandCore().tabComplete(wrapped, args);
+    }
+
+    private PlatformCommandSender wrap(CommandSender sender) {
+        return (sender instanceof Player p)
+                ? new BukkitPlatformPlayer(p, plugin.getCore().getConfig().getString("server-name", "backend"))
+                : new BukkitCommandSender(sender);
     }
 }

@@ -13,6 +13,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,15 +25,22 @@ public class PlayerGui implements InventoryHolder {
     private final Inventory inv;
     private final Player viewer;
     private final GuiType type;
+    private final boolean openedFromMain;
+    private final Map<Integer, String> siteSlotMap = new HashMap<>();
 
     public enum GuiType {
         MAIN, STATS, LEADERBOARD, CLAIM, SITES
     }
 
     public PlayerGui(VotifyBukkitPlugin plugin, Player viewer, GuiType type) {
+        this(plugin, viewer, type, false);
+    }
+
+    public PlayerGui(VotifyBukkitPlugin plugin, Player viewer, GuiType type, boolean openedFromMain) {
         this.plugin = plugin;
         this.viewer = viewer;
         this.type = type;
+        this.openedFromMain = openedFromMain;
         int size = (type == GuiType.LEADERBOARD) ? 54 : 27;
         this.inv = Bukkit.createInventory(this, size, getTitle(type));
         initializeItems();
@@ -55,6 +63,7 @@ public class PlayerGui implements InventoryHolder {
 
     public void initializeItems() {
         inv.clear();
+        siteSlotMap.clear();
 
         ItemStack filler = createGuiItem(Material.BLACK_STAINED_GLASS_PANE, " ");
         for (int i = 0; i < inv.getSize(); i++) {
@@ -77,6 +86,7 @@ public class PlayerGui implements InventoryHolder {
             int idx = 0;
             for (String key : keys) {
                 if (idx >= slots.length) break;
+                int slot = slots[idx++];
                 String name = plugin.getCore().getConfig().getString("vote-sites." + key + ".name", key);
                 String matName = plugin.getCore().getConfig().getString("vote-sites." + key + ".material", "PAPER");
                 Material mat = Material.matchMaterial(matName.toUpperCase());
@@ -86,9 +96,10 @@ public class PlayerGui implements InventoryHolder {
                     lore = new ArrayList<>();
                     lore.add("&7Click to open vote link!");
                 }
-                inv.setItem(slots[idx++], createGuiItem(mat, name, lore.toArray(new String[0])));
+                inv.setItem(slot, createGuiItem(mat, name, lore.toArray(new String[0])));
+                siteSlotMap.put(slot, key);
             }
-            inv.setItem(22, createGuiItem(Material.ARROW, "&cBack", "&7Return to main menu"));
+            inv.setItem(22, createNavigationArrow());
         } else if (type == GuiType.STATS) {
             int total = plugin.getCore().getVoteDataService().getPlayerStat(viewer.getUniqueId(), "total");
             int monthly = plugin.getCore().getVoteDataService().getPlayerStat(viewer.getUniqueId(), "monthly");
@@ -109,10 +120,11 @@ public class PlayerGui implements InventoryHolder {
                     "&7Monthly Votes: &f" + monthly,
                     "&7Current Rank: &e" + rankStr,
                     "&7Monthly Wins: &6" + wins));
-            inv.setItem(22, createGuiItem(Material.ARROW, "&cBack", "&7Return to main menu"));
+            inv.setItem(22, createNavigationArrow());
         } else if (type == GuiType.LEADERBOARD) {
             List<Map.Entry<UUID, Integer>> topVoters = plugin.getCore().getVoteDataService().getTopVoters();
-            int[] slots = {13, 11, 15, 28, 29, 30, 31, 32, 33, 34};
+            // Podium layout: #1 at 13, #2 at 21, #3 at 23, #4-#10 at 28..34
+            int[] slots = {13, 21, 23, 28, 29, 30, 31, 32, 33, 34};
 
             for (int i = 0; i < Math.min(topVoters.size(), slots.length); i++) {
                 Map.Entry<UUID, Integer> entry = topVoters.get(i);
@@ -129,7 +141,7 @@ public class PlayerGui implements InventoryHolder {
                 int rank = i + 1;
                 inv.setItem(slots[i], createGuiItem(Material.GRAY_DYE, "&8#" + rank + " Empty", "&7No votes recorded yet."));
             }
-            inv.setItem(49, createGuiItem(Material.ARROW, "&cBack", "&7Return to main menu"));
+            inv.setItem(49, createNavigationArrow());
         } else if (type == GuiType.CLAIM) {
             int rank = plugin.getCore().getVoteDataService().getUnclaimedRewardRank(viewer.getUniqueId());
             if (rank != -1) {
@@ -144,6 +156,13 @@ public class PlayerGui implements InventoryHolder {
                         "&7unclaimed rewards."));
             }
         }
+    }
+
+    private ItemStack createNavigationArrow() {
+        if (openedFromMain) {
+            return createGuiItem(Material.ARROW, "&cBack", "&7Return to main menu");
+        }
+        return createGuiItem(Material.ARROW, "&cClose", "&7Close this menu");
     }
 
     private ItemStack createGuiItem(Material material, String name, String... lore) {
@@ -183,5 +202,13 @@ public class PlayerGui implements InventoryHolder {
 
     public GuiType getType() {
         return type;
+    }
+
+    public boolean isOpenedFromMain() {
+        return openedFromMain;
+    }
+
+    public String getSiteKeyForSlot(int slot) {
+        return siteSlotMap.get(slot);
     }
 }
